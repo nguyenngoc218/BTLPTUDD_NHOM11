@@ -2,7 +2,7 @@
 <resources>
 
     <style name="Theme.CozyKey"
-        parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        parent="Theme.MaterialComponents.Light.NoActionBar">
 
         <!-- PRIMARY -->
         <item name="colorPrimary">@color/primary</item>
