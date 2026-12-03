@@ -1,0 +1,684 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/scroll_rooms"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="28dp">
+
+        <!-- HEADER DÙNG CHUNG -->
+        <include
+            android:id="@+id/headerCommon"
+            layout="@layout/layout_header_common" />
+
+        <!-- HEADER GRADIENT TÒA NHÀ -->
+        <LinearLayout
+            android:id="@+id/layout_rooms_header"
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:layout_marginTop="-88dp"
+            android:background="@drawable/bg_header_gradient"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="14dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/bt_back_buildings"
+                style="@style/Widget.CozyKey.Button.Secondary"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:contentDescription="Quay lại danh sách tòa nhà"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="←"
+                android:textColor="@color/primary"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/surface"
+                app:cornerRadius="19dp" />
+
+            <TextView
+                android:id="@+id/tv_building_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Quản lý phòng trọ"
+                android:textAppearance="@style/TextAppearance.CozyKey.Headline"
+                android:textColor="@color/primary" />
+        </LinearLayout>
+
+        <!-- 3 Ô THỐNG KÊ (Nền sáng, không viền, màu nhấn ở số liệu) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="-14dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <!-- Thẻ 1: Tổng số -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.CozyKey.Card.Variant"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                app:cardCornerRadius="12dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="Tổng số phòng"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                        android:textColor="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tv_stat_total"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="0"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Number"
+                        android:textColor="@color/text_primary" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:maxLines="1"
+                        android:text="phòng"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Thẻ 2: Đang thuê -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.CozyKey.Card.Variant"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_weight="1"
+                app:cardCornerRadius="12dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="Đang thuê"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                        android:textColor="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tv_stat_occupied"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="0"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Number"
+                        android:textColor="@color/error" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:maxLines="1"
+                        android:text="đã có khách"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Thẻ 3: Còn trống -->
+            <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.CozyKey.Card.Variant"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                app:cardCornerRadius="12dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="Còn trống"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                        android:textColor="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tv_stat_vacant"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="0"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Number"
+                        android:textColor="@color/success" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:maxLines="1"
+                        android:text="sẵn sàng"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- CỤM NÚT HÀNH ĐỘNG: THÊM PHÒNG MỚI (ADMIN) & LỊCH SỬ THUÊ -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <!-- Chỉ hiện khi isAdmin = true -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/bt_open_add_room"
+                style="@style/Widget.CozyKey.Button.Primary"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="44dp"
+                android:text="+ Thêm phòng mới"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <!-- Nút Lịch sử thuê: đồng bộ màu với nút Hủy -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/bt_rental_history"
+                style="@style/Widget.CozyKey.Button.Secondary"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="44dp"
+                android:text="Lịch sử thuê"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- THANH TÌM KIẾM PHÒNG -->
+        <EditText
+            android:id="@+id/edt_search_room"
+            style="@style/Widget.CozyKey.Input"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:drawablePadding="8dp"
+            android:drawableTint="@color/text_muted"
+            android:hint="Tìm kiếm số phòng, tên khách..."
+            android:maxLines="1"
+            android:minHeight="0dp" />
+
+        <!-- BỘ LỌC THEO TẦNG (Tất cả, Tầng 1, Tầng 2...) -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:clipToPadding="false"
+            android:paddingHorizontal="16dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/layout_floor_chips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <!-- TIÊU ĐỀ DANH SÁCH & SỐ LƯỢNG HIỂN THỊ -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="16dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Danh sách phòng trọ"
+                android:textAppearance="@style/TextAppearance.CozyKey.Title"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/tv_room_showing_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Hiển thị 0/0 phòng"
+                android:textAppearance="@style/TextAppearance.CozyKey.Caption" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progressRooms"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp"
+            android:indeterminateTint="@color/primary"
+            android:visibility="gone" />
+
+        <!-- LƯỚI DANH SÁCH PHÒNG (2 CỘT) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_rooms"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginTop="8dp"
+            android:nestedScrollingEnabled="false" />
+
+        <!-- FORM THÊM / CẬP NHẬT PHÒNG TRỌ -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_room_form"
+            style="@style/Widget.CozyKey.Card.Variant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="18dp"
+            android:visibility="gone"
+            app:cardCornerRadius="14dp"
+            app:strokeWidth="0dp"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <!-- Tiêu đề Form -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_pill_secondary"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_rooms"
+                        app:tint="@color/primary" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tv_room_form_title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Thêm phòng mới"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Title"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/tv_room_form_subtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Nhập thông tin phòng trọ cần tạo"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_form_floor_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_pill_secondary"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="Tầng 1"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                        android:textColor="@color/primary"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Hàng 1: Mã/Số phòng + Chọn tầng -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="MÃ / SỐ PHÒNG (*)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textColor="@color/text_secondary"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/edt_room_name"
+                            style="@style/Widget.CozyKey.Input"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
+                            android:hint="VD: P.304"
+                            android:maxLines="1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="CHỌN TẦNG (*)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textColor="@color/text_secondary"
+                            android:textStyle="bold" />
+
+                        <Spinner
+                            android:id="@+id/sp_room_floor"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_input"
+                            android:paddingHorizontal="8dp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Hàng 2: Diện tích + Mô tả ngắn -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="DIỆN TÍCH (M²)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textColor="@color/text_secondary"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/edt_room_area"
+                            style="@style/Widget.CozyKey.Input"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
+                            android:hint="25"
+                            android:inputType="numberDecimal"
+                            android:maxLines="1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1.3"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="LOẠI PHÒNG / MÔ TẢ"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textColor="@color/text_secondary"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/edt_room_desc"
+                            style="@style/Widget.CozyKey.Input"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
+                            android:hint="VD: Studio, 1PN..."
+                            android:maxLines="1" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Hàng 3: Giá thuê + Tiền cọc -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="GIÁ THUÊ CƠ SỞ (*)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textColor="@color/text_secondary"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/edt_room_price"
+                            style="@style/Widget.CozyKey.Input"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
+                            android:hint="4200000"
+                            android:inputType="number"
+                            android:maxLines="1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="TIỀN CỌC (*)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textColor="@color/text_secondary"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/edt_room_deposit"
+                            style="@style/Widget.CozyKey.Input"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
+                            android:hint="4200000"
+                            android:inputType="number"
+                            android:maxLines="1" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Khối Nhân bản phòng (Chỉ hiện khi Thêm mới, ẩn khi Sửa) -->
+                <LinearLayout
+                    android:id="@+id/layout_clone_room"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_input"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Nhân bản phòng"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Body"
+                            android:textColor="@color/text_primary"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Tạo nhiều phòng cùng tầng"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/bt_clone_minus"
+                        style="@style/Widget.CozyKey.Button.Secondary"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:padding="0dp"
+                        android:text="-"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_clone_count"
+                        android:layout_width="34dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="1"
+                        android:textAppearance="@style/TextAppearance.CozyKey.Title"
+                        android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/bt_clone_plus"
+                        style="@style/Widget.CozyKey.Button.Secondary"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:padding="0dp"
+                        android:text="+"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- 2 Nút Lưu thông tin & Hủy bỏ -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/bt_save_room"
+                        style="@style/Widget.CozyKey.Button.Primary"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1.4"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="46dp"
+                        android:text="Lưu thông tin"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/bt_cancel_room_form"
+                        style="@style/Widget.CozyKey.Button.Secondary"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="46dp"
+                        android:text="Hủy bỏ" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>
