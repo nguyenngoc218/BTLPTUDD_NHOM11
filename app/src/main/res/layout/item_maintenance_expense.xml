@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardMaintenanceExpenseItem"
+    style="@style/Widget.CozyKey.Card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <!-- Hàng đầu: Badge số phòng/mục + Tiêu đề & thợ/ngày + Trạng thái -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvMaintenanceRoomBadge"
+                style="@style/TextAppearance.CozyKey.Title"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_pill_secondary"
+                android:gravity="center"
+                android:text="102"
+                android:textColor="@color/primary"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvMaintenanceTitle"
+                    style="@style/TextAppearance.CozyKey.Title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="2"
+                    android:text="P.102 – Sửa rò rỉ ống nước lavabo"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tvMaintenanceVendorAndDate"
+                    style="@style/TextAppearance.CozyKey.Caption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Thợ: Nguyễn Văn Đức • 08/06/2025" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvMaintenanceStatus"
+                style="@style/TextAppearance.CozyKey.Caption"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_status_success"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp"
+                android:text="Đã thanh toán"
+                android:textColor="@color/success"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Khối chi tiết khoản chi bên trong (Card.Variant) -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.CozyKey.Card.Variant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <TextView
+                        android:id="@+id/tvMaintenanceFundSource"
+                        style="@style/TextAppearance.CozyKey.Body"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentStart="true"
+                        android:layout_centerVertical="true"
+                        android:text="Chi trả từ quỹ vận hành"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tvMaintenanceAmount"
+                        style="@style/TextAppearance.CozyKey.Number"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true"
+                        android:text="250.000 đ"
+                        android:textColor="@color/primary"
+                        android:textSize="17sp" />
+                </RelativeLayout>
+
+                <TextView
+                    android:id="@+id/tvMaintenanceCategoryNote"
+                    style="@style/TextAppearance.CozyKey.Caption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Hạng mục bảo trì định kỳ / xử lý sự cố phòng"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Hàng nút Sửa & Xóa -->
+        <LinearLayout
+            android:id="@+id/layoutMaintenanceActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnEditMaintenance"
+                style="@style/Widget.CozyKey.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="8dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="16dp"
+                android:text="Sửa"
+                android:textColor="@color/primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDeleteMaintenance"
+                style="@style/Widget.CozyKey.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:minHeight="40dp"
+                android:paddingHorizontal="16dp"
+                android:text="Xóa"
+                android:textColor="@color/error"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/error_container" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>
