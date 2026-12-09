@@ -54,7 +54,7 @@ public class AuthRepository {
                     if (documentSnapshot.exists()) {
                         User user = documentSnapshot.toObject(User.class);
                         if (user != null) {
-                            if ("LOCKED".equalsIgnoreCase(user.status)) {
+                            if (!user.isActive) {
                                 auth.signOut();
                                 callback.onError("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
                             } else {
@@ -101,9 +101,8 @@ public class AuthRepository {
         newUser.fullName = fullName;
         newUser.phone = phone;
         newUser.role = role;
-        newUser.status = "ACTIVE";
+        newUser.isActive = true;
         newUser.createdAt = new Timestamp(new Date());
-        newUser.updatedAt = new Timestamp(new Date());
         // createdBy có thể null nếu tự đăng ký
 
         db.collection(FirestoreCollections.USERS).document(uid)
