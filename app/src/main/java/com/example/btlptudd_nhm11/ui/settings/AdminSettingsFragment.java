@@ -53,6 +53,18 @@ public class AdminSettingsFragment extends Fragment {
             startActivity(new Intent(requireContext(), PriceConfigActivity.class));
         });
 
+        View.OnClickListener profileListener = v -> {
+            startActivity(new Intent(requireContext(), ProfileActivity.class));
+        };
+        view.findViewById(R.id.cv_admin_profile).setOnClickListener(profileListener);
+        view.findViewById(R.id.btn_admin_profile).setOnClickListener(profileListener);
+
+        View.OnClickListener staffListener = v -> {
+            startActivity(new Intent(requireContext(), StaffListActivity.class));
+        };
+        view.findViewById(R.id.cv_staff_management).setOnClickListener(staffListener);
+        view.findViewById(R.id.btn_staff_management).setOnClickListener(staffListener);
+
         view.findViewById(R.id.cv_logout).setOnClickListener(v -> {
             DialogUtils.showConfirmDialog(requireContext(), "Đăng xuất", "Bạn có chắc chắn muốn đăng xuất tài khoản này không?", () -> {
                 SessionManager.logout(requireContext());
