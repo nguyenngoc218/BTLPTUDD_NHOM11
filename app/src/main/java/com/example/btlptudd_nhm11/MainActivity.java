@@ -61,7 +61,7 @@ public class MainActivity extends AppCompatActivity {
         // 1. Lấy trạng thái phân quyền từ SessionManager
         SessionManager session = new SessionManager(this);
         // [TẠM TEST] Gán tạm quyền để vào test giao diện
-        new SessionManager(this).saveSession("test_uid_001", "Tài khoản Test", "ADMIN"); // hoặc "STAFF"
+        //new SessionManager(this).saveSession("test_uid_001", "Tài khoản Test", "ADMIN"); // hoặc "STAFF"
         isAdmin = session.isAdmin();
         currentId = session.getCurrentUserId() != null ? session.getCurrentUserId() : "";
 
