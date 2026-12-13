@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cuon"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="24dp">
+
+        <include
+            android:id="@+id/headerCommon"
+            layout="@layout/layout_header_common" />
+
+        <!-- HEADER GRADIENT (Dùng chung) -->
+        <LinearLayout
+            android:id="@+id/layout_building_header"
+            android:layout_width="match_parent"
+            android:layout_height="88dp"
+            android:layout_marginTop="-88dp"
+            android:background="@drawable/bg_header_gradient"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="12dp">
+
+            <TextView
+                android:id="@+id/chuc_nang"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Quản lý tòa nhà"
+                android:textAppearance="@style/TextAppearance.CozyKey.Headline"
+                android:textColor="@color/primary" />
+
+            <TextView
+                android:id="@+id/so_toa_nha"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:background="@drawable/bg_pill_secondary"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="0 Tòa nhà"
+                android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                android:textColor="@color/primary"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- THANH TÌM KIẾM (Dùng chung) + NÚT THÊM (Chỉ Admin hiện) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="-20dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/tk_toa_nha"
+                style="@style/Widget.CozyKey.Input"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:drawablePadding="5dp"
+                android:drawableStart="@drawable/ic_tim_kiem"
+                android:drawableTint="@color/text_muted"
+                android:hint="Tìm kiếm theo tên hoặc địa chỉ..."
+                android:maxLines="1"
+                android:minHeight="0dp" />
+
+            <!-- Chỉ hiện khi isAdmin = true -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/bt_them_toa_nha"
+                style="@style/Widget.CozyKey.Button.Primary"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="10dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="+"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- FORM THÊM / CẬP NHẬT TÒA NHÀ (Chỉ Admin hiện khi bấm + hoặc Sửa) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_form_toa_nha"
+            style="@style/Widget.CozyKey.Card.Variant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="14dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/tv_form_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="THÊM/CẬP NHẬT TÒA NHÀ "
+                    android:textAppearance="@style/TextAppearance.CozyKey.Title"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="TÊN TÒA NHÀ(*)"
+                    android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                    android:textColor="@color/text_secondary"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/ten_tnha"
+                    style="@style/Widget.CozyKey.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:hint="Ví dụ: Nhà trọ CozyKey" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="ĐỊA CHỈ(*)"
+                    android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                    android:textColor="@color/text_secondary"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/dc_tnha"
+                    style="@style/Widget.CozyKey.Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:hint="Ví dụ: Ba Đình - Hà Nội" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="SỐ TẦNG(*)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textColor="@color/text_secondary"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/so_tang"
+                            style="@style/Widget.CozyKey.Input"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:hint="Ví dụ: 10"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="QUY MÔ PHÒNG(*)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Caption"
+                            android:textColor="@color/text_secondary"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/so_phong"
+                            style="@style/Widget.CozyKey.Input"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:hint="Ví dụ: 20"
+                            android:inputType="number" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/bt_luu_tnha"
+                        style="@style/Widget.CozyKey.Button.Primary"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="10dp"
+                        android:text="Lưu thông tin" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/bt_huy_tnha"
+                        style="@style/Widget.CozyKey.Button.Secondary"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="10dp"
+                        android:text="Hủy" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- TIÊU ĐỀ DANH SÁCH TÒA NHÀ (Dùng chung) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="18dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <ImageView
+                android:layout_width="25dp"
+                android:layout_height="25dp"
+                android:src="@drawable/apartment"
+                app:tint="@color/primary"
+                android:paddingRight="5dp" />
+
+            <TextView
+                android:id="@+id/tv_list_section_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="DANH SÁCH TÒA NHÀ"
+                android:textAppearance="@style/TextAppearance.CozyKey.Title" />
+        </LinearLayout>
+
+        <!-- Vòng xoay chờ tải dữ liệu -->
+        <ProgressBar
+            android:id="@+id/progressLoading"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp"
+            android:indeterminateTint="@color/primary"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <!-- Danh sách tòa nhà (Dùng chung item_building) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_tnha"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:nestedScrollingEnabled="false" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>
