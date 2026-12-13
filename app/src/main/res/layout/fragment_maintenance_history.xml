@@ -141,7 +141,7 @@
                             <ImageView
                                 android:layout_width="16dp"
                                 android:layout_height="16dp"
-                                android:src="@drawable/ic_statistics"
+                                android:src="@drawable/ic_statistics1"
                                 app:tint="@color/primary" />
                         </LinearLayout>
 
