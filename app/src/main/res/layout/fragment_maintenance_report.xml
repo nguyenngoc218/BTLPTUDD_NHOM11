@@ -433,6 +433,8 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="1. Trước khi sửa"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:textColor="@color/text_primary"
                                 android:textStyle="bold" />
 
@@ -475,6 +477,8 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="2. Sau khi nghiệm thu"
+                                android:maxLines="1"
+                                android:ellipsize="end"
                                 android:textColor="@color/text_primary"
                                 android:textStyle="bold" />
 

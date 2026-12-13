@@ -63,7 +63,7 @@ public class MainActivity extends AppCompatActivity {
         // [TẠM TEST] Gán tạm quyền để vào test giao diện
         //new SessionManager(this).saveSession("test_uid_001", "Tài khoản Test", "ADMIN"); // hoặc "STAFF"
         isAdmin = session.isAdmin();
-        currentId = session.getCurrentUserId() != null ? session.getCurrentUserId() : "";
+        //currentId = session.getCurrentUserId() != null ? session.getCurrentUserId() : "";
 
         // 2. Ánh xạ BottomNavigationView và nạp menu theo quyền
         bottomNavigationView = findViewById(R.id.bottom_navigation);

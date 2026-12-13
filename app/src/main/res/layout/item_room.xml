@@ -25,7 +25,11 @@
             android:orientation="horizontal">
 
             <TextView
+                app:layout_constrainedWidth="true"
                 android:id="@+id/tv_room_code"
+                android:maxLines="1"
+                android:layout_marginEnd="6dp"
+                android:ellipsize="end"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_pill_secondary"
@@ -44,10 +48,14 @@
             <TextView
                 android:id="@+id/tv_room_status"
                 android:layout_width="wrap_content"
+                android:layout_marginStart="4dp"
+                android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_status_error"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="3dp"
+                android:paddingHorizontal="4dp"
+                android:paddingVertical="2dp"
+                app:layout_constrainedWidth="true"
                 android:text="Còn trống"
                 android:textAppearance="@style/TextAppearance.CozyKey.Caption"
                 android:textColor="@color/error"
@@ -105,18 +113,25 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:maxLines="1"
                     android:text="Giá thuê"
+                    android:ellipsize="end"
                     android:textAppearance="@style/TextAppearance.CozyKey.Caption"
                     android:textSize="11sp" />
 
                 <TextView
                     android:id="@+id/tv_room_price"
-                    android:layout_width="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:text="4.5 tr/th"
+                    android:textSize="11sp"
+                    android:maxLines="1"
+                    android:gravity="end"
+                    android:ellipsize="end"
                     android:textAppearance="@style/TextAppearance.CozyKey.Caption"
                     android:textColor="@color/text_primary"
                     android:textStyle="bold" />
@@ -129,17 +144,24 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="Cọc"
                     android:textAppearance="@style/TextAppearance.CozyKey.Caption"
                     android:textSize="11sp" />
 
                 <TextView
                     android:id="@+id/tv_room_deposit"
-                    android:layout_width="wrap_content"
+                    android:textSize="11sp"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
                     android:text="4.5 tr"
                     android:textAppearance="@style/TextAppearance.CozyKey.Caption"
                     android:textColor="@color/text_secondary"
@@ -176,7 +198,7 @@
                 style="@style/Widget.CozyKey.Button.Primary"
                 android:layout_width="0dp"
                 android:layout_height="36dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:insetTop="0dp"
@@ -192,7 +214,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/bt_view_room"
                 style="@style/Widget.CozyKey.Button.Secondary"
-                android:layout_width="40dp"
+                android:layout_width="34dp"
                 android:layout_height="36dp"
                 android:contentDescription="Xem chi tiết phòng"
                 android:insetTop="0dp"
@@ -203,7 +225,7 @@
                 app:icon="@drawable/ic_visibility"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
-                app:iconSize="18dp"
+                app:iconSize="16dp"
                 app:iconTint="@color/text_secondary" />
         </LinearLayout>
     </LinearLayout>
