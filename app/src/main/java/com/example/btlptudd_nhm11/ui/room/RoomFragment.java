@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.room;
 
 import android.os.Bundle;
 import android.text.Editable;
@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
@@ -23,6 +24,10 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.btlptudd_nhm11.MainActivity;
+import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceHistoryFragment;
+import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceReportFragment;
+import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.RoomRepository;
 import com.example.btlptudd_nhm11.core.models.Room;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
@@ -32,8 +37,6 @@ import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-
-import org.checkerframework.checker.units.qual.C;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,7 +57,8 @@ public class RoomFragment extends Fragment {
     private RoomRepository roomRepository;
 
     private NestedScrollView scrollView;
-    private MaterialButton btBack, btOpenAddRoom, btRentalHistory;
+    private MaterialButton  btOpenAddRoom, btRentalHistory;
+    private ImageButton btBack;
     private TextView tvBuildingTitle, tvStatTotal, tvStatOccupied, tvStatVacant, tvRoomShowingCount;
     private EditText edtSearchRoom;
     private LinearLayout layoutFloorChips;
@@ -157,6 +161,8 @@ public class RoomFragment extends Fragment {
         btCloneMinus = view.findViewById(R.id.bt_clone_minus);
         btClonePlus = view.findViewById(R.id.bt_clone_plus);
         tvCloneCount = view.findViewById(R.id.tv_clone_count);
+        btSaveRoom = view.findViewById(R.id.bt_save_room);
+        btCancelForm = view.findViewById(R.id.bt_cancel_room_form);
         tvBuildingTitle.setText(!ValidationUtils.isEmpty(buildingName) ? buildingName: "Quản lý phòng trọ");
         roomRepository = new RoomRepository();
     }
@@ -253,8 +259,12 @@ public class RoomFragment extends Fragment {
             }
         });
         btOpenAddRoom.setOnClickListener(v -> openFormAdd());
-        btSaveRoom.setOnClickListener(v -> saveRoomForm());
-        btCancelForm.setOnClickListener(v -> closeForm());
+        if(btSaveRoom != null){
+            btSaveRoom.setOnClickListener(v -> saveRoomForm());
+        }
+        if (btCancelForm != null){
+            btCancelForm.setOnClickListener(v -> closeForm());
+        }
         edtSearchRoom.addTextChangedListener(new TextWatcher() {
             @Override
             public void afterTextChanged(Editable s) {
@@ -271,17 +281,21 @@ public class RoomFragment extends Fragment {
         });
         btRentalHistory.setOnClickListener(v -> {
             if (!isAdmin) return;
+            highlightBottomTab(R.id.nav_invoices);
             requireActivity().getSupportFragmentManager()
                     .beginTransaction()
-                    .replace(R.id.nav_host_fragment,MaintenanceHistoryFragment.newInstance(buildingId,buildingName))
+                    .replace(R.id.nav_host_fragment, MaintenanceHistoryFragment.newInstance(buildingId,buildingName))
                     .addToBackStack("maintenance_history")
                     .commit();
         });
         // tạm thời
-        btGhiDienNuoc.setOnClickListener(v ->
-                Toast.makeText(requireContext(), "Tính năng ghi chỉ số điện nước đang được cập nhật", Toast.LENGTH_SHORT).show());
+        btGhiDienNuoc.setOnClickListener(v ->{
+            highlightBottomTab(R.id.nav_invoices);
+            Toast.makeText(requireContext(), "Tính năng ghi chỉ số điện nước đang được cập nhật", Toast.LENGTH_SHORT).show();
+        });
 
         btBaoSuCo.setOnClickListener(v -> {
+            highlightBottomTab(R.id.nav_invoices);
             requireActivity().getSupportFragmentManager()
                     .beginTransaction()
                     .replace(R.id.nav_host_fragment, MaintenanceReportFragment.newInstance(buildingId, buildingName))
@@ -289,6 +303,13 @@ public class RoomFragment extends Fragment {
                     .commit();
         });
     }
+// gọi MainActivity tô màu tab trên BottomNavigationView
+    private void highlightBottomTab(int menuItemId) {
+        if (getActivity() instanceof MainActivity){
+            ((MainActivity) requireActivity()).highlightBottomTab(menuItemId);
+        }
+    }
+
     private void loadRooms() {
         progressRooms.setVisibility(View.VISIBLE);
         roomRepository.getRoomsByBuilding(buildingId, new RoomRepository.OnRoomsLoadedListener() {
@@ -334,10 +355,10 @@ public class RoomFragment extends Fragment {
             if (matchFloor && matchKeyword) {
                 filtered.add(r);
             }
-            tvRoomShowingCount.setText("Hiển thi: "+filtered.size()+"/"+allRooms.size()+" phòng");
-            if(roomAdapter != null){
-                roomAdapter.setRoomList(filtered);
-            }
+        }
+        tvRoomShowingCount.setText("Hiển thi: "+filtered.size()+"/"+allRooms.size()+" phòng");
+        if(roomAdapter != null){
+            roomAdapter.setRoomList(filtered);
         }
     }
     // cuộn màn tới form
@@ -578,12 +599,13 @@ public class RoomFragment extends Fragment {
         chip.setLayoutParams(params);
         // Đổi màu nền và màu chữ tùy theo chip này có đang được chọn hay không
         boolean isSelected =(selectedFloorFilter == floorValue);
-        chip.setBackgroundResource(R.drawable.bg_chip_unselected);
+        chip.setBackgroundTintList(null);
+        //chip.setBackgroundResource(R.drawable.bg_chip_unselected);
         if (isSelected){
-            chip.setBackgroundTintList(ContextCompat.getColorStateList(requireContext(),R.color.primary));
+            chip.setBackgroundResource(R.drawable.bg_chip_selected);
             chip.setTextColor(ContextCompat.getColor(requireContext(),R.color.on_primary));
         } else {
-            chip.setBackgroundTintList(ContextCompat.getColorStateList(requireContext(),R.color.surface_secondary));
+            chip.setBackgroundResource(R.drawable.bg_chip_unselected);
             chip.setTextColor(ContextCompat.getColor(requireContext(),R.color.text_secondary));
         }
         // bấm nút => cập nhật tầng dc chọn , vẽ  lại màu và lọc ds p

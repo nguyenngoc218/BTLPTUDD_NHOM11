@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.statistics;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -11,9 +11,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
-import java.util.Locale;
+import com.example.btlptudd_nhm11.R;
 
-import javax.xml.transform.dom.DOMLocator;
+import java.util.Locale;
 
 public class IncomeDonutChartView extends View {
     private double roomIncome; // tiền phòng
@@ -52,7 +52,7 @@ public class IncomeDonutChartView extends View {
         float scaledDensity = getResources().getDisplayMetrics().scaledDensity; // dùng cho chữ
         float strokeWidth = 15f*density;  // độ dày vòng tròn (rỗng ruột)
         // các cung về số liệu
-        roomPaint.setColor(ContextCompat.getColor(context,R.color.primary));
+        roomPaint.setColor(ContextCompat.getColor(context, R.color.primary));
         roomPaint.setStyle(Paint.Style.STROKE); // chỉ vex vien dày 15dp k tô tâm
         roomPaint.setStrokeWidth(strokeWidth); // lấy độ dày viefn 15dp
         roomPaint.setStrokeCap(Paint.Cap.BUTT); // nằm giúp các cung trc sau nối vs nhau liền mạch k tách

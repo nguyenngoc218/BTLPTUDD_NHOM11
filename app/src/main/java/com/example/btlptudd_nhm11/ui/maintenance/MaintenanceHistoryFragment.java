@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.maintenance;
 
 import android.app.AlertDialog;
 import android.graphics.Color;
@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.MaintenanceRepository;
 import com.example.btlptudd_nhm11.core.firebase.RoomRepository;
 import com.example.btlptudd_nhm11.core.models.Maintenance;

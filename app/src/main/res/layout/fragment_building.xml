@@ -72,7 +72,8 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:drawablePadding="8dp"
+                android:drawablePadding="5dp"
+                android:drawableStart="@drawable/ic_tim_kiem"
                 android:drawableTint="@color/text_muted"
                 android:hint="Tìm kiếm theo tên hoặc địa chỉ..."
                 android:maxLines="1"
@@ -248,13 +249,19 @@
             android:layout_marginTop="18dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+            <ImageView
+                android:layout_width="25dp"
+                android:layout_height="25dp"
+                android:src="@drawable/apartment"
+                app:tint="@color/primary"
+                android:paddingRight="5dp" />
 
             <TextView
                 android:id="@+id/tv_list_section_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="⌂ DANH SÁCH TÒA NHÀ"
+                android:text="DANH SÁCH TÒA NHÀ"
                 android:textAppearance="@style/TextAppearance.CozyKey.Title" />
         </LinearLayout>
 

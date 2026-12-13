@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.room;
 
 import android.content.Context;
 import android.view.LayoutInflater;
@@ -12,6 +12,7 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.models.Room;
 import com.example.btlptudd_nhm11.core.utils.FormatUtils;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
@@ -19,7 +20,6 @@ import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.TreeMap;
 
 public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.RoomViewHolder> {
     private List<Room> roomList = new ArrayList<>();  // tạo ds p cần hthi

@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.statistics;
 
 import android.app.AlertDialog;
 import android.content.res.ColorStateList;
@@ -19,6 +19,7 @@ import androidx.fragment.app.Fragment;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.StatisticsRepository;
 import com.example.btlptudd_nhm11.core.models.Building;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
@@ -29,15 +30,12 @@ import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
-import org.checkerframework.checker.units.qual.A;
-
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-class StatisticsFragment extends Fragment {
+public class StatisticsFragment extends Fragment {
     private  static final String ARG_BUILDING_ID = IntentsKey.EXTRA_BUILDING_ID;
     private  static final String ARG_BUILDING_NAME = IntentsKey.EXTRA_BUILDING_NAME;
     private static final String ALL_BUILDINGS_ID = "ALL"; // lọc tất cả tòa
@@ -293,7 +291,7 @@ class StatisticsFragment extends Fragment {
         styleFilterButton(btnFilterMonth,filterMode==MODE_MONTH);
         styleFilterButton(btnFilterQuarter,filterMode==MODE_QUARTER);
         styleFilterButton(btnFilterYear,filterMode==MODE_YEAR);
-        styleFilterButton(btnFilterYear,filterMode==MODE_CUSTOM);
+        styleFilterButton(btnFilterCustom,filterMode==MODE_CUSTOM);
 
         float density = getResources().getDisplayMetrics().density;
         if(filterMode==MODE_CUSTOM) {
@@ -324,7 +322,7 @@ class StatisticsFragment extends Fragment {
             tvBarChartTitle.setText("Dòng tiền & chi phí tháng");
         } else if (filterMode == MODE_QUARTER){
             badge = String.format(Locale.getDefault(),"QUÝ %d/%04d",selectedQuarter,selectedYear);
-            shortLabel = String.format(Locale.getDefault(),"Quý &d/%04d",selectedQuarter,selectedYear);
+            shortLabel = String.format(Locale.getDefault(),"Quý %d/%04d",selectedQuarter,selectedYear);
             tvBarChartTitle.setText("So sánh doanh thu các tháng");
         } else {
             badge = String.format(Locale.getDefault(),"NĂM %04d",selectedYear);
@@ -511,9 +509,8 @@ class StatisticsFragment extends Fragment {
                 StatisticsRepository.BuildingPoint bp = summary.buildingBreakdowns.get(i);
                 barItems.add(new RevenueBarChartView.BarItem(bp.label, bp.paidRevenue, i == maxId && maxRev>0));
             }
-        }
-        // nếu lọc tháng tách thành 3 cột thực thu - công nợ - bảo trì
-        if((filterMode==MODE_MONTH || filterMode==MODE_CUSTOM) && !summary.chartMonths.isEmpty()) {
+            // nếu lọc tháng tách thành 3 cột thực thu - công nợ - bảo trì
+        } else if((filterMode==MODE_MONTH || filterMode==MODE_CUSTOM) && !summary.chartMonths.isEmpty()) {
             StatisticsRepository.MonthlyPoint mp = summary.chartMonths.get(0);
             barItems.add(new RevenueBarChartView.BarItem("Thực thu", mp.paidRevenue, true)); // true để tô màu nổi bật
             barItems.add(new RevenueBarChartView.BarItem("Công nợ", mp.debtAmount, false));

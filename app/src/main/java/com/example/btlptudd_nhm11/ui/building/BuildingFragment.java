@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.building;
 
 import android.os.Bundle;
 import android.text.Editable;
@@ -7,7 +7,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -19,6 +18,9 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.btlptudd_nhm11.MainActivity;
+import com.example.btlptudd_nhm11.R;
+import com.example.btlptudd_nhm11.ui.room.RoomFragment;
 import com.example.btlptudd_nhm11.core.firebase.BuildingRepository;
 import com.example.btlptudd_nhm11.core.firebase.RoomRepository;
 import com.example.btlptudd_nhm11.core.models.Building;
@@ -146,6 +148,10 @@ public class BuildingFragment extends Fragment {
 
                     @Override
                     public void onViewRooms(Building building) {
+                        // tô màu cho tab Phòng trọ
+                        if(getActivity() instanceof MainActivity){
+                            ((MainActivity) requireActivity()).highlightBottomTab(R.id.nav_rooms);
+                        }
                         RoomFragment roomFragment = RoomFragment.newInstance(
                                 building.buildingId,
                                 building.buildingName,

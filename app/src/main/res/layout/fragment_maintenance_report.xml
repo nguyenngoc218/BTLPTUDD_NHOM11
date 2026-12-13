@@ -33,7 +33,7 @@
                     android:contentDescription="Quay lại"
                     android:padding="8dp"
                     android:src="@drawable/ic_nut_back"
-                    app:tint="@color/text_primary" />
+                    app:tint="@color/primary" />
 
                 <TextView
                     android:id="@+id/tvToolbarTitle"
@@ -43,7 +43,7 @@
                     android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:text="Quản lý bảo trì &amp; Hỏng hóc"
-                    android:textColor="@color/text_primary" />
+                    android:textColor="@color/primary" />
             </LinearLayout>
         </com.google.android.material.appbar.MaterialToolbar>
     </com.google.android.material.appbar.AppBarLayout>
@@ -230,7 +230,7 @@
                             android:id="@+id/btnPriorityNormal"
                             style="@style/Widget.CozyKey.Button.Secondary"
                             android:layout_width="0dp"
-                            android:layout_height="44dp"
+                            android:layout_height="50dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/surface_secondary"
@@ -242,7 +242,7 @@
                             android:id="@+id/btnPriorityUrgent"
                             style="@style/Widget.CozyKey.Button.Secondary"
                             android:layout_width="0dp"
-                            android:layout_height="44dp"
+                            android:layout_height="50dp"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/surface_secondary"

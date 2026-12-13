@@ -29,25 +29,16 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="16dp"
-            android:paddingBottom="14dp">
-
-            <com.google.android.material.button.MaterialButton
+            android:paddingBottom="16dp">
+            <ImageButton
                 android:id="@+id/bt_back_buildings"
-                style="@style/Widget.CozyKey.Button.Secondary"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:contentDescription="Quay lại danh sách tòa nhà"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:text="←"
-                android:textColor="@color/primary"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                app:backgroundTint="@color/surface"
-                app:cornerRadius="19dp" />
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Quay lại"
+                android:padding="8dp"
+                android:src="@drawable/ic_nut_back"
+                app:tint="@color/primary" />
 
             <TextView
                 android:id="@+id/tv_building_title"
@@ -67,7 +58,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="-14dp"
+            android:layout_marginTop="-29dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
@@ -258,7 +249,8 @@
             android:layout_height="48dp"
             android:layout_marginHorizontal="16dp"
             android:layout_marginTop="10dp"
-            android:drawablePadding="8dp"
+            android:drawablePadding="5dp"
+            android:drawableStart="@drawable/ic_tim_kiem"
             android:drawableTint="@color/text_muted"
             android:hint="Tìm kiếm số phòng, tên khách..."
             android:maxLines="1"
@@ -286,7 +278,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="9dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
 

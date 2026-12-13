@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.statistics;
 
 import static com.cloudinary.android.MediaManager.init;
 
@@ -12,6 +12,8 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+
+import com.example.btlptudd_nhm11.R;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -64,7 +66,7 @@ public class RevenueBarChartView extends View {
         float scaledDensity = getResources().getDisplayMetrics().scaledDensity;
         // màu cột
         // cột thg
-        barNormalPaint.setColor(ContextCompat.getColor(context,R.color.secondary));
+        barNormalPaint.setColor(ContextCompat.getColor(context, R.color.secondary));
         barNormalPaint.setStyle(Paint.Style.FILL); // tô đặc
         // cột đc hightlight
         barHighlightPaint.setColor(ContextCompat.getColor(context,R.color.primary));

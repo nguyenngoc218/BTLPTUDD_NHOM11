@@ -35,7 +35,7 @@
                     android:contentDescription="Quay lại"
                     android:padding="8dp"
                     android:src="@drawable/ic_nut_back"
-                    app:tint="@color/text_primary" />
+                    app:tint="@color/primary" />
 
                 <TextView
                     android:id="@+id/tvToolbarTitle"
@@ -47,7 +47,7 @@
                     android:layout_weight="1"
                     android:maxLines="2"
                     android:text="Lịch Sử Chi Phí Bảo Trì &amp; Sửa Chữa"
-                    android:textColor="@color/text_primary" />
+                    android:textColor="@color/primary" />
             </LinearLayout>
         </com.google.android.material.appbar.MaterialToolbar>
     </com.google.android.material.appbar.AppBarLayout>
@@ -139,9 +139,9 @@
                                 android:textStyle="bold" />
 
                             <ImageView
-                                android:layout_width="16dp"
-                                android:layout_height="16dp"
-                                android:src="@drawable/ic_statistics1"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:src="@drawable/ic_tien_mat"
                                 app:tint="@color/primary" />
                         </LinearLayout>
 
@@ -174,20 +174,16 @@
                     android:background="@drawable/bg_input"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="12dp">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:src="@android:drawable/ic_menu_search"
-                        app:tint="@color/text_muted" />
-
+                    android:paddingHorizontal="10dp">
                     <EditText
                         android:id="@+id/etSearchMaintenance"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
+                        android:drawableStart="@drawable/ic_tim_kiem"
+                        android:drawablePadding="5dp"
+                        android:drawableTint="@color/text_muted"
                         android:background="@color/transparent"
                         android:fontFamily="@font/plus_jakarta_sans"
                         android:hint="Tìm sự cố, thợ sửa, số phòng..."

@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.maintenance;
 
 import android.net.Uri;
 import android.os.Bundle;
@@ -24,6 +24,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.bumptech.glide.Glide;
+import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.MaintenanceRepository;
 import com.example.btlptudd_nhm11.core.firebase.RoomRepository;
 import com.example.btlptudd_nhm11.core.models.Maintenance;
@@ -299,10 +300,10 @@ public class MaintenanceReportFragment extends Fragment {
                 requireContext(),!isUrgent ? R.color.on_primary : R.color.text_secondary
         ));
         btnPriorityUrgent.setBackgroundTintList(ContextCompat.getColorStateList(
-                requireContext(),isUrgent ? R.color.error : R.color.surface_secondary
+                requireContext(),isUrgent ? R.color.primary : R.color.surface_secondary
         ));
         btnPriorityUrgent.setTextColor(ContextCompat.getColor(
-                requireContext(),isUrgent ? R.color.primary : R.color.text_secondary
+                requireContext(),isUrgent ? R.color.on_primary : R.color.text_secondary
         ));
     }
     // Tải danh sách phòng theo buildingId, nạp adapter cho AutoCompleteTextView và tải phiếu cũ nếu đang sửa
@@ -377,7 +378,7 @@ public class MaintenanceReportFragment extends Fragment {
             }
         });
     }
-// tải ảnh ề hiển th trên imageview
+// tải ảnh để hiển th trên imageview
     private void loadImage(String imageUrl, ImageView targetView, TextView actionLabel) {
         if (ValidationUtils.isEmpty(imageUrl)) return;
         actionLabel.setText("Đổi ảnh");  // trong phiếu chỉnh sửa

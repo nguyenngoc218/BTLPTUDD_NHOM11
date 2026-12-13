@@ -1,4 +1,4 @@
-package com.example.btlptudd_nhm11;
+package com.example.btlptudd_nhm11.ui.overview_admin;
 
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -18,6 +18,8 @@ import androidx.fragment.app.Fragment;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.example.btlptudd_nhm11.MainActivity;
+import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.OverviewRepository;
 import com.example.btlptudd_nhm11.core.firebase.StatisticsRepository;
 import com.example.btlptudd_nhm11.core.models.Building;
@@ -25,10 +27,13 @@ import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.FormatUtils;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
+import com.example.btlptudd_nhm11.ui.building.BuildingFragment;
+import com.example.btlptudd_nhm11.ui.settings.AddStaffActivity;
+import com.example.btlptudd_nhm11.ui.settings.StaffListActivity;
+import com.example.btlptudd_nhm11.ui.statistics.RevenueBarChartView;
+import com.example.btlptudd_nhm11.ui.statistics.StatisticsFragment;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-
-import org.checkerframework.checker.units.qual.C;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -121,30 +126,49 @@ public class OverviewFragment extends Fragment {
 
     private void setUpEvents() {
         // ấn nút thêm tnha => chuyển sang màn quản lý tòa nhà
-        btnAddBuilding.setOnClickListener(v -> requireActivity().getSupportFragmentManager()
+        btnAddBuilding.setOnClickListener(v ->{
+                highlightAdminBottomTab(R.id.nav_rooms);
+                requireActivity().getSupportFragmentManager()
                 .beginTransaction()
-                .replace(R.id.nav_host_fragment,new BuildingFragment())
+                .replace(R.id.nav_host_fragment, BuildingFragment.newInstance(true))
                 .addToBackStack("building_fragment")
-                .commit());
+                .commit();
+        });
         // bắt sk sang trang thống kê
         btnOpenFullStats.setOnClickListener(v -> {
+            highlightAdminBottomTab(R.id.nav_statistics);
             // xđ ID tnha
             String targetId = selectedBuildingId != null ? selectedBuildingId : StatisticsRepository.ALL_BUILDINGS_ID;
             // lấy tên ứng vs tnha đg chọn
             String targetName = getSelectedBuildingDisplayName();
             requireActivity().getSupportFragmentManager()
                     .beginTransaction()
-                    .replace(R.id.nav_host_fragment,StatisticsFragment.newInstance(targetId,targetName))
+                    .replace(R.id.nav_host_fragment, StatisticsFragment.newInstance(targetId,targetName))
                     .addToBackStack(null)
                     .commit();
         });
         // mở sang màn thêm nhân sự ms
-        btnAddStaff.setOnClickListener(v -> startActivity(new Intent(requireContext(),AddStaffActivity.class)));
+        // để khi lưu / hủy / bấm Back ở AddStaffActivity sẽ quay về danh sách nhân sự (StaffListActivity)
+        btnAddStaff.setOnClickListener(v -> {
+            highlightAdminBottomTab(R.id.nav_settings);
+            Intent listIntent = new Intent(requireContext(), StaffListActivity.class);
+            Intent addIntent = new Intent(requireContext(), AddStaffActivity.class);
+            requireContext().startActivities(new Intent[]{listIntent,addIntent});
+        });
         // Mở danh sách đội ngũ nhân sự (StaffListActivity)
-        btnStaffDetail.setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), StaffListActivity.class)));
+        btnStaffDetail.setOnClickListener(v -> {
+            highlightAdminBottomTab(R.id.nav_settings);
+            startActivity(new Intent(requireContext(), StaffListActivity.class));
+        });
 
     }
+// Gọi hàm đồng bộ tab trên MainActivity
+    private void highlightAdminBottomTab(int menuItemId) {
+        if (getActivity() instanceof MainActivity){
+            ((MainActivity) requireActivity()).highlightBottomTab(menuItemId);
+        }
+    }
+
     // Gọi OverviewRepository.loadOverview(...) để tải dữ liệu tổng quan, hiển thị loading và cập nhật giao diện khi thành công
     private void loadData() {
         DialogUtils.showLoadingDialog(requireContext(),"Đang tải tổng quan...");
@@ -174,7 +198,7 @@ public class OverviewFragment extends Fragment {
             isFirstResume = false;
             return;
         }
-        loadData(false); // Tự động làm mới dữ liệu khi quay về từ AddStaffActivity / StaffListActivity
+        loadData(); // Tự động làm mới dữ liệu khi quay về từ AddStaffActivity / StaffListActivity
     }
 
     @Override

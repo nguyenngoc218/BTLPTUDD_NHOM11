@@ -80,7 +80,7 @@
 
                     <ImageView
                         android:id="@+id/ivBuildingDropdownArrow"
-                        android:layout_width="16dp"
+                        android:layout_width="11dp"
                         android:layout_height="16dp"
                         android:contentDescription="Mở danh sách tòa nhà"
                         android:src="@drawable/icon_xuong"
@@ -167,21 +167,19 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnFilterCustom"
                         style="@style/Widget.CozyKey.Button.Secondary"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_weight="1.25"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
-                        android:paddingHorizontal="8dp"
+                        android:minHeight="38dp"
+                        android:paddingHorizontal="10dp"
                         android:text=""
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="18dp"
+                        app:cornerRadius="19dp"
                         app:icon="@drawable/calendar_month"
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
-                        app:iconSize="16dp"
+                        app:iconSize="18dp"
                         app:iconTint="@color/text_secondary" />
                 </LinearLayout>
 
@@ -327,7 +325,7 @@
                                 <ImageView
                                     android:layout_width="16dp"
                                     android:layout_height="16dp"
-                                    android:src="@android:drawable/ic_dialog_alert"
+                                    android:src="@drawable/ic_canh_bao"
                                     app:tint="@color/error" />
                             </LinearLayout>
 
@@ -355,7 +353,7 @@
                     <!-- Card Bảo trì -->
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/cardMaintenanceSummary"
-                        style="@style/Widget.CozyKey.Card.Variant"
+                        style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
@@ -436,6 +434,12 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:src="@drawable/ic_donut_large"
+                                app:tint="@color/primary"
+                                android:paddingRight="5dp" />
 
                             <TextView
                                 android:id="@+id/tvDonutTitle"
