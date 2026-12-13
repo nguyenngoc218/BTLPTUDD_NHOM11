@@ -5,9 +5,12 @@ import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
 
 import com.example.btlptudd_nhm11.core.utils.CloudinaryHelper;
+import com.example.btlptudd_nhm11.core.utils.SessionManager;
+import com.example.btlptudd_nhm11.ui.settings.AdminSettingsFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends AppCompatActivity {
@@ -21,13 +24,18 @@ public class MainActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 
+        // Đảm bảo icon trên Status Bar và Navigation Bar có màu tối (dễ nhìn trên nền sáng)
+        WindowInsetsControllerCompat controller =
+            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(true);
+        controller.setAppearanceLightNavigationBars(true);
+
         // Khởi tạo Cloudinary dùng chung cho toàn bộ app
         CloudinaryHelper.initCloudinary(this);
 
-        // 1. Lấy trạng thái phân quyền (ví dụ từ Intent hoặc SharedPreferences)
-        if (getIntent() != null && getIntent().hasExtra("is_admin")) {
-            isAdmin = getIntent().getBooleanExtra("is_admin", false);
-        }
+        // 1. Lấy trạng thái phân quyền từ SessionManager
+        SessionManager session = new SessionManager(this);
+        isAdmin = session.isAdmin();
 
         // 2. Ánh xạ BottomNavigationView và nạp menu theo quyền
         bottomNavigationView = findViewById(R.id.bottom_navigation);
@@ -67,7 +75,7 @@ public class MainActivity extends AppCompatActivity {
         } else if (itemId == R.id.nav_statistics) {
             return new Fragment(); // Thay bằng AdminStatisticsFragment()
         } else if (itemId == R.id.nav_settings) {
-            return new Fragment(); // Thay bằng AdminSettingsFragment()
+            return new AdminSettingsFragment();
         }
         return null;
     }
