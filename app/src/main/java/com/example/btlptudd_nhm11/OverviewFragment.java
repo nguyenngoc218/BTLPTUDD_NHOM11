@@ -1,0 +1,318 @@
+package com.example.btlptudd_nhm11;
+
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.Fragment;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.example.btlptudd_nhm11.core.firebase.OverviewRepository;
+import com.example.btlptudd_nhm11.core.firebase.StatisticsRepository;
+import com.example.btlptudd_nhm11.core.models.Building;
+import com.example.btlptudd_nhm11.core.utils.DialogUtils;
+import com.example.btlptudd_nhm11.core.utils.FormatUtils;
+import com.example.btlptudd_nhm11.core.utils.SessionManager;
+import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+
+import org.checkerframework.checker.units.qual.C;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
+
+public class OverviewFragment extends Fragment {
+    private boolean isFirstResume = true; // đánh dấu khi quay lại từ màn của nhân viên thì s nhân sự và tnah đc capapj nhật ms nhất
+    private SessionManager sessionManager;
+    private OverviewRepository overviewRepository;
+    // dữ liệu bản ms nhất
+    private OverviewRepository.OverviewSummary latestSummary;
+    private String selectedBuildingId = null; // null cho lọc Tất cả tòa nhà
+    private TextView tvAdminName, tvAdminMeta, tvBuildingCountBadge;
+    private LinearLayout layoutBuildingChips;
+    private TextView tvRentedRooms, tvOccupancyChip, tvVacantRooms, tvMaintenanceRooms, tvMaintenanceRoomsNote;
+    private TextView tvTotalTenants;
+    private TextView tvUnpaidBadge, tvTotalUnpaidAmount;
+    private LinearLayout layoutUnpaidInvoicesList;
+    private MaterialButton btnViewAll, btnAddStaff, btnStaffDetail, btnAddBuilding;
+    private TextView tvFinancePeriodBadge, tvNetProfitOverview, tvIncomeOverview, tvExpenseOverriew;
+    private View btnOpenFullStats;
+    private FrameLayout flOverviewBarChartContainer;
+    private RevenueBarChartView revenueBarChartView;
+    private  TextView tvStaffTitle;
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater,
+                             @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_overview, container, false);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        sessionManager= new SessionManager(requireContext());
+        overviewRepository = new OverviewRepository();
+        initViews(view);
+        initChart();
+        setUpEvents();
+        loadData();
+    }
+
+    private void initViews(View view) {
+        tvAdminName = view.findViewById(R.id.tvAdminName);
+        tvAdminMeta = view.findViewById(R.id.tvAdminMeta);
+        tvBuildingCountBadge = view.findViewById(R.id.tvBuildingCountBadge);
+        layoutBuildingChips = view.findViewById(R.id.layoutBuildingChips);
+        tvRentedRooms = view.findViewById(R.id.tvRentedRooms);
+        tvOccupancyChip = view.findViewById(R.id.tvOccupancyChip);
+        tvVacantRooms = view.findViewById(R.id.tvVacantRooms);
+        tvMaintenanceRooms = view.findViewById(R.id.tvMaintenanceRooms);
+        tvMaintenanceRoomsNote = view.findViewById(R.id.tvMaintenanceRoomsNote);
+        tvTotalTenants = view.findViewById(R.id.tvTotalTenants);
+        tvUnpaidBadge = view.findViewById(R.id.tvUnpaidBadge);
+        tvTotalUnpaidAmount = view.findViewById(R.id.tvTotalUnpaidAmount);
+        layoutUnpaidInvoicesList=view.findViewById(R.id.layoutUnpaidInvoicesList);
+        btnViewAll = view.findViewById(R.id.btnViewAllUnpaidInvoices);
+        tvFinancePeriodBadge = view.findViewById(R.id.tvFinancePeriodBadge);
+        tvNetProfitOverview =view.findViewById(R.id.tvNetProfitOverview);
+        tvIncomeOverview = view.findViewById(R.id.tvIncomeOverview);
+        tvExpenseOverriew = view.findViewById(R.id.tvExpenseOverview);
+        btnOpenFullStats = view.findViewById(R.id.btnOpenFullStatistics);
+        flOverviewBarChartContainer = view.findViewById(R.id.flOverviewBarChartContainer);
+        tvStaffTitle = view.findViewById(R.id.tvStaffTitle);
+        btnAddStaff = view.findViewById(R.id.btnAddStaff);
+        btnStaffDetail = view.findViewById(R.id.btnStaffDetail);
+        btnAddBuilding = view.findViewById(R.id.btnAddBuilding);
+        // tên quản trị viên
+        String fullname = sessionManager.getCurrentUserName();
+        tvAdminName.setText(!ValidationUtils.isEmpty(fullname) ? fullname : "Quản trị viên");
+        // tt và id
+        String uid = sessionManager.getCurrentUserId();
+        String role = sessionManager.getCurrentUserRole();
+        tvAdminMeta.setText(!ValidationUtils.isEmpty(uid) ? "Toàn Quyền Quản trị • ID: "+uid : (!ValidationUtils.isEmpty(role) ? role : "Toàn quyền Quản Trị"));
+        // Gán nhãn tháng/năm hiện tại cho khu vực tài chính tổng quan
+        Calendar now = Calendar.getInstance();
+        tvFinancePeriodBadge.setText(String.format(Locale.getDefault(),"Tháng %02d/%04d",now.get(Calendar.MONTH)+1,now.get(Calendar.YEAR)));
+    }
+    // khởi tạo biểu đồ cột và nhúng khớp kích thc vào khung
+    private void initChart() {
+        flOverviewBarChartContainer.removeAllViews();
+        revenueBarChartView = new RevenueBarChartView(requireContext());
+        flOverviewBarChartContainer.addView(revenueBarChartView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+    }
+
+    private void setUpEvents() {
+        // ấn nút thêm tnha => chuyển sang màn quản lý tòa nhà
+        btnAddBuilding.setOnClickListener(v -> requireActivity().getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.nav_host_fragment,new BuildingFragment())
+                .addToBackStack("building_fragment")
+                .commit());
+        // bắt sk sang trang thống kê
+        btnOpenFullStats.setOnClickListener(v -> {
+            // xđ ID tnha
+            String targetId = selectedBuildingId != null ? selectedBuildingId : StatisticsRepository.ALL_BUILDINGS_ID;
+            // lấy tên ứng vs tnha đg chọn
+            String targetName = getSelectedBuildingDisplayName();
+            requireActivity().getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.nav_host_fragment,StatisticsFragment.newInstance(targetId,targetName))
+                    .addToBackStack(null)
+                    .commit();
+        });
+        // mở sang màn thêm nhân sự ms
+        btnAddStaff.setOnClickListener(v -> startActivity(new Intent(requireContext(),AddStaffActivity.class)));
+        // Mở danh sách đội ngũ nhân sự (StaffListActivity)
+        btnStaffDetail.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), StaffListActivity.class)));
+
+    }
+    // Gọi OverviewRepository.loadOverview(...) để tải dữ liệu tổng quan, hiển thị loading và cập nhật giao diện khi thành công
+    private void loadData() {
+        DialogUtils.showLoadingDialog(requireContext(),"Đang tải tổng quan...");
+        overviewRepository.loadOverview(new OverviewRepository.OnOverviewLoadedListener() {
+            @Override
+            public void onSuccess(OverviewRepository.OverviewSummary summary) {
+                DialogUtils.dismissLoadingDialog();
+                if(!isAdded()) return;
+                latestSummary=summary;
+                // Dựng các chip chọn tòa nhà và đổ số liệu theo lựa chọn hiện tại
+                renderBuildingChips(summary.buildings);
+                renderBySelection();
+            }
+            @Override
+            public void onFailure(Exception e) {
+                DialogUtils.dismissLoadingDialog();
+                if(!isAdded()) return;
+                Toast.makeText(requireContext(),"Lỗi tải tổng quan: "+e.getMessage(),Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if(isFirstResume){
+            isFirstResume = false;
+            return;
+        }
+        loadData(false); // Tự động làm mới dữ liệu khi quay về từ AddStaffActivity / StaffListActivity
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        DialogUtils.dismissLoadingDialog();
+    }
+    // Bấm chọn 1 tòa để lọc; bấm lại chính tòa đó để bỏ chọn (về mặc định Tất cả tòa nhà)
+    private void renderBuildingChips(List<Building> buildings){
+        layoutBuildingChips.removeAllViews();
+        tvBuildingCountBadge.setText(String.format(Locale.getDefault(),"%02d Tòa nhà",buildings.size()));
+        float density = getResources().getDisplayMetrics().density;
+        int marginEnd = (int) (8*density);
+        for(Building b: buildings){
+            boolean isSelected = selectedBuildingId != null && selectedBuildingId.equals(b.buildingId);
+            String label  = !ValidationUtils.isEmpty(b.buildingName) ? b.buildingName : b.buildingId;
+            // Tạo chip dạng MaterialButton bo tròn và tô màu nổi bật nếu đang được chọn
+            MaterialButton chip = new MaterialButton(requireContext());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    (int) (34*density)
+            );
+            lp.setMarginEnd(marginEnd);
+            chip.setLayoutParams(lp);
+            chip.setInsetTop(0);
+            chip.setInsetBottom(0);
+            chip.setCornerRadius((int) (17*density));
+            chip.setTextSize(12f);
+            chip.setText(isSelected ? "✓"+label:label);
+            int bgColor = ContextCompat.getColor(requireContext(), isSelected ? R.color.primary : R.color.surface_secondary);
+            int textColor = ContextCompat.getColor(requireContext(),isSelected ? R.color.on_primary : R.color.text_primary);
+            chip.setBackgroundTintList(ColorStateList.valueOf(bgColor));
+            chip.setTextColor(textColor);
+            // đảo trạng thái chọn tnha khi bấm 
+            chip.setOnClickListener(v -> {
+                if(b.buildingId.equals(selectedBuildingId)){
+                    //TH1: bấm chọn đúng thẻ đang chọn (tức bỏ chọn thẻ đang chọn) - bắm 1 lần nx vào chính thẻ đó
+                    // gắn là null để quay về chế độ xem tất cả
+                    selectedBuildingId=null;
+                } else{
+                    //TH2: bấm sang 1 thẻ lọc khác or ch chọn
+                    selectedBuildingId = b.buildingId; // cập nhật thành mã tướng ứng mà user chọn
+                }
+                renderBuildingChips(buildings); // gọi lại hàm để vẽ ds có thẻ lọc và tô màu
+                renderBySelection(); // tính toán và hthi số liệu
+            });
+            layoutBuildingChips.addView(chip);
+        }
+    }
+    // Đổ số liệu thống kê phòng, khách thuê, hóa đơn chưa thu, tài chính, biểu đồ và nhân sự theo tòa đang chọn hoặc tất cả tòa
+    private void renderBySelection() {
+        if (latestSummary == null) return;
+        // Xác định bộ thống kê đang áp dụng (toàn bộ tòa nhà hoặc riêng 1 tòa)
+        boolean isAll = (selectedBuildingId == null);
+        // activ...: slieu đang đc chọn
+        OverviewRepository.BuildingOverviewStats activeStats = isAll ? latestSummary.allBuildingsStats : latestSummary.perBuildingStats.get(selectedBuildingId); // per..: 1 biến kiểu từ điển tả cứu theo key-val (lưu riêng sẽ các số liệu của từng tnha)
+        // xử lsy cho Th tòa nhà vừa bị xóa or tạo ms nhưng chưa có dữ liệu
+        if(activeStats == null){
+            activeStats = latestSummary.allBuildingsStats; // lùi về gói số liệu của tất cả tnha
+            isAll = true; // true để khớp vs tất cả tnha
+        }
+        // thke phòng- dân cư
+        tvRentedRooms.setText(activeStats.rentedRooms +"/" + activeStats.totalRooms);
+        // tỉ lệ lấp đầy
+        double occRate = activeStats.totalRooms > 0 ? (activeStats.rentedRooms*100.0 / activeStats.totalRooms): 0.0;
+        tvOccupancyChip.setText(String.format(Locale.getDefault(),"%.1f%% Đầy",occRate));
+        tvVacantRooms.setText(activeStats.vacantRooms + " Phòng");
+        tvMaintenanceRooms.setText(activeStats.maintenanceRooms+" Phiếu");
+        tvMaintenanceRoomsNote.setText(activeStats.maintenanceRoomNames.isEmpty() ? "Không có": TextUtils.join(", ",activeStats.maintenanceRoomNames));
+        tvTotalTenants.setText(activeStats.totalTenants + " Khách thuê");
+        // hóa đơn ch thu
+        tvNetProfitOverview.setText(FormatUtils.formatCurrency(activeStats.netProfit));
+        tvIncomeOverview.setText(FormatUtils.formatCurrency(activeStats.totalIncome));
+        tvExpenseOverriew.setText(FormatUtils.formatCurrency(activeStats.totalExpense));
+        // biểu đồ cột
+        // danh sách rỗng bars để chứa dữ liệu các cột sẽ hiển thị lên biểu đồ.
+        List<RevenueBarChartView.BarItem> bars = new ArrayList<>();
+        for(Building b: latestSummary.buildings){
+            OverviewRepository.BuildingOverviewStats bStats = latestSummary.perBuildingStats.get(b.buildingId);
+            // nhẫn bên dưới mỗi cột
+            String label = !ValidationUtils.isEmpty(b.buildingName) ? b.buildingName : b.buildingId;
+            // lâ tổng thu nhập lm chiều cao cột
+            double rev = bStats != null ? bStats.totalIncome : 0.0;
+            // nếu là tất cả thì tô highlight tất cả cc cột, còn nếu chọn tehr tnah nhất định thì tô màu tòa đó thôi
+            boolean hightlight = isAll || b.buildingId.equals(selectedBuildingId);
+            bars.add(new RevenueBarChartView.BarItem(label,rev,hightlight));
+        }
+        revenueBarChartView.setData(bars); // Truyền toàn bộ danh sách cột vừa tạo vào view biểu đồ để kích hoạt vẽ lại lên màn hình ( trong setData chứa invalidate())
+        // số nhân sự
+        tvStaffTitle.setText(String.format(Locale.getDefault(),"Đội ngũ nhân sự (%02d nhân sự)",latestSummary.staffCount));
+    }
+    // Lấy tên hiển thị của tòa nhà đang chọn, hoặc "Tất cả tòa nhà" nếu đang ở chế độ tổng hợp toàn bộ
+    private String getSelectedBuildingDisplayName(){
+        if(selectedBuildingId == null || latestSummary==null){
+            return "Tất cả tòa nhà";
+        };
+        OverviewRepository.BuildingOverviewStats stats = latestSummary.perBuildingStats.get(selectedBuildingId);
+        return stats != null ? stats.buildingName : " Tất cả tòa nhà";
+    }
+    // tối đa 2 thẻ hóa đơn ch thu trong ds
+    private void  renderTopUnpaidInvoices(List<OverviewRepository.UnpaidInvoiceItem> items){
+        layoutUnpaidInvoicesList.removeAllViews();
+        float density = getResources().getDisplayMetrics().density;
+        int limit = Math.min(items.size(), 2); // max hthi 2 hóa đơn
+        for(int i=0;i<limit;i++){
+            OverviewRepository.UnpaidInvoiceItem inv = items.get(i);
+            // Tạo card con cho từng hóa đơn chưa thu, cách nhau 6dp từ item thứ 2 trở đi
+            MaterialCardView rowCard = new MaterialCardView(requireContext());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            if(i>0){
+                lp.topMargin = (int) (6*density);
+            }
+            rowCard.setLayoutParams(lp);
+            rowCard.setRadius(10f*density);
+            rowCard.setCardElevation(0f);
+            rowCard.setCardBackgroundColor(ContextCompat.getColor(requireContext(),R.color.surface_secondary));
+            rowCard.setStrokeWidth(0);
+// bố cục bên trong rowCard
+            LinearLayout row = new LinearLayout(requireContext());
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding((int) (10 * density), (int) (8 * density), (int) (10 * density), (int) (8 * density));
+            TextView tvTitle = new TextView(requireContext());
+            tvTitle.setText(inv.roomLabel + " - "+inv.tenantName);
+            tvTitle.setTextColor(ContextCompat.getColor(requireContext(),R.color.text_primary));
+            tvTitle.setTextSize(12f);
+            tvTitle.setTypeface(tvTitle.getTypeface(), Typeface.BOLD);
+            TextView tvAmt = new TextView(requireContext());
+            tvAmt.setText(FormatUtils.formatCurrency(inv.amount));
+            tvAmt.setTextColor(ContextCompat.getColor(requireContext(),R.color.primary));
+            tvAmt.setTextSize(12f);
+
+            row.addView(tvTitle);
+            row.addView(tvAmt);
+            rowCard.addView(row);
+            layoutUnpaidInvoicesList.addView(rowCard);
+        }
+    }
+}
