@@ -2,16 +2,19 @@ package com.example.btlptudd_nhm11;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
 import com.example.btlptudd_nhm11.core.firebase.BuildingRepository;
+import com.example.btlptudd_nhm11.core.firebase.StatisticsRepository;
 import com.example.btlptudd_nhm11.core.models.Building;
 import com.example.btlptudd_nhm11.core.utils.CloudinaryHelper;
 import com.example.btlptudd_nhm11.core.utils.IntentsKey;
@@ -22,9 +25,9 @@ import com.example.btlptudd_nhm11.ui.room.RoomFragment;
 import com.example.btlptudd_nhm11.ui.settings.AdminSettingsFragment;
 import com.example.btlptudd_nhm11.ui.statistics.StatisticsFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.example.btlptudd_nhm11.core.firebase.StatisticsRepository;
 
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
     private String currentId = ""; // luu id htai de truy van tnha cho nv
@@ -59,7 +62,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Đảm bảo icon trên Status Bar và Navigation Bar có màu tối (dễ nhìn trên nền sáng)
         WindowInsetsControllerCompat controller =
-            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+                new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
         controller.setAppearanceLightStatusBars(true);
         controller.setAppearanceLightNavigationBars(true);
 
@@ -78,10 +81,54 @@ public class MainActivity extends AppCompatActivity {
         setupBottomNavigation();
         setupFragmentTabSync(); // Tự động cập nhật màu tô tab khi Fragment được resume
 
-        // 3. Mở tab mặc định khi khởi tạo lần đầu
+        // 3. Mở tab theo Intent (nếu có) hoặc tab mặc định khi khởi tạo lần đầu
         if (savedInstanceState == null) {
             int defaultTabId = isAdmin ? R.id.nav_overview : R.id.nav_tasks;
-            bottomNavigationView.setSelectedItemId(defaultTabId);
+            String targetTab = getIntent() != null
+                    ? getIntent().getStringExtra(InvoiceMainActivity.EXTRA_TARGET_TAB)
+                    : null;
+            int resolvedTabId = !TextUtils.isEmpty(targetTab) ? mapTargetTabToMenuId(targetTab) : 0;
+            if (resolvedTabId != 0 && bottomNavigationView.getMenu().findItem(resolvedTabId) != null) {
+                bottomNavigationView.setSelectedItemId(resolvedTabId);
+            } else {
+                bottomNavigationView.setSelectedItemId(defaultTabId);
+            }
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        applyTargetTabFromIntent(intent);
+    }
+
+    private void applyTargetTabFromIntent(@Nullable Intent intent) {
+        if (intent == null || bottomNavigationView == null) return;
+        String targetTab = intent.getStringExtra(InvoiceMainActivity.EXTRA_TARGET_TAB);
+        if (TextUtils.isEmpty(targetTab)) return;
+        int resolvedTabId = mapTargetTabToMenuId(targetTab);
+        if (resolvedTabId != 0 && bottomNavigationView.getMenu().findItem(resolvedTabId) != null) {
+            bottomNavigationView.setSelectedItemId(resolvedTabId);
+        }
+    }
+
+    private int mapTargetTabToMenuId(@NonNull String targetTab) {
+        switch (targetTab.toLowerCase(Locale.ROOT)) {
+            case "overview":
+                return R.id.nav_overview;
+            case "tasks":
+                return R.id.nav_tasks;
+            case "rooms":
+                return R.id.nav_rooms;
+            case "statistics":
+                return R.id.nav_statistics;
+            case "settings":
+                return R.id.nav_settings;
+            case "account":
+                return R.id.nav_account;
+            default:
+                return 0;
         }
     }
 

@@ -208,6 +208,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        refreshAllSections();
         dataHelper.syncAllFromFirestore();
     }
 
@@ -822,21 +823,18 @@ public class InvoiceMainActivity extends AppCompatActivity {
     private void refreshMaintenanceSection() {
         List<Maintenance> items = new ArrayList<>();
         double totalCost = 0;
-        int pendingCount = 0;
 
         for (Maintenance m : allMaintenances) {
             if (!matchesBuilding(m.buildingId, m.roomId)) continue;
             items.add(m);
             totalCost += m.repairCost;
-            if (!"COMPLETED".equalsIgnoreCase(m.status)) {
-                pendingCount++;
-            }
         }
 
-        tvMaintenanceCountBadge.setText(pendingCount + " phiếu xử lý");
+        int totalCount = items.size();
+        tvMaintenanceCountBadge.setText(totalCount + " phiếu xử lý");
         tvMaintenanceTotalAmount.setText(formatVnd(totalCost));
         if (tvMaintenanceExpenseCount != null) {
-            tvMaintenanceExpenseCount.setText(items.size() + " khoản chi");
+            tvMaintenanceExpenseCount.setText(totalCount + " khoản chi");
         }
         maintenanceAdapter.setData(items, roomMap);
     }
@@ -929,10 +927,8 @@ public class InvoiceMainActivity extends AppCompatActivity {
     private void openBuildingPickerDialog() {
         List<String> labels = new ArrayList<>();
         List<String> ids = new ArrayList<>();
-        labels.add("Tất cả tòa");
-        ids.add(null);
 
-        int checkedIndex = 0;
+        int checkedIndex = -1;
         for (Building b : allBuildings) {
             if (b != null) {
                 String name = !TextUtils.isEmpty(b.buildingName) ? b.buildingName.trim() : safeText(b.buildingId);
@@ -943,6 +939,11 @@ public class InvoiceMainActivity extends AppCompatActivity {
                     checkedIndex = labels.size() - 1;
                 }
             }
+        }
+
+        if (labels.isEmpty()) {
+            showFeedback("Chưa có danh sách tòa nhà");
+            return;
         }
 
         new AlertDialog.Builder(this)
