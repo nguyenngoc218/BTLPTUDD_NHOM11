@@ -64,7 +64,7 @@ public class IncomeDonutChartView extends View {
 
         servicePaint.setColor(ContextCompat.getColor(context,R.color.primary_container));
         servicePaint.setStyle(Paint.Style.STROKE);
-        utilityPaint.setStrokeWidth(strokeWidth);
+        servicePaint.setStrokeWidth(strokeWidth);
         servicePaint.setStrokeCap(Paint.Cap.BUTT);
 
         maintenancePaint.setColor(ContextCompat.getColor(context,R.color.error));

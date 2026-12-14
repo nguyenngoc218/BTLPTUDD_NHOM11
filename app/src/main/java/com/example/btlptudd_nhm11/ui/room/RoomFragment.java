@@ -46,7 +46,9 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class RoomFragment extends Fragment {
     // các hằng số lm key => đóng gói và lấy dữ liệu từ màn trc sang
@@ -172,7 +174,6 @@ public class RoomFragment extends Fragment {
         edtRoomPrice = view.findViewById(R.id.edt_room_price);
         spRoomFloor = view.findViewById(R.id.sp_room_floor);
         layoutCloneRoom  = view.findViewById(R.id.layout_clone_room);
-        btCloneMinus = view.findViewById(R.id.bt_clone_minus);
         btCloneMinus = view.findViewById(R.id.bt_clone_minus);
         btClonePlus = view.findViewById(R.id.bt_clone_plus);
         tvCloneCount = view.findViewById(R.id.tv_clone_count);
@@ -359,7 +360,7 @@ public class RoomFragment extends Fragment {
                 progressRooms.setVisibility(View.GONE);
                 allRooms.clear();
                 allRooms.addAll(rooms);
-                // xử lý cho TH user thay đổi số tầng ở màn tnha nhưng trong ds p vẫn có p với tầng đã bị thay đổi (VD : 3 tầng => còn 2 nhưng dlieu p vẫn có p tầng 3)
+                loadContractRepresentativesAndBind(rooms);                // xử lý cho TH user thay đổi số tầng ở màn tnha nhưng trong ds p vẫn có p với tầng đã bị thay đổi (VD : 3 tầng => còn 2 nhưng dlieu p vẫn có p tầng 3)
                 int maxFloor = totalFloors;  // luu so tang cao nhat
                 for (Room r : allRooms){
                     if (r.floor > maxFloor){
@@ -383,6 +384,23 @@ public class RoomFragment extends Fragment {
             }
         });
     }
+// lấy dữ liệu về hợp đồng và khách thuê để lấy tên người kí hợp đồng
+    private void loadContractRepresentativesAndBind(List<Room> rooms) {
+        if(roomAdapter == null || roomRepository==null || ValidationUtils.isEmpty(buildingId)) return;
+        roomRepository.getRoomRepresentativeNames(buildingId, new RoomRepository.OnRoomTenantNamesLoadedListener() {
+            @Override
+            public void onSuccess(Map<String, String> roomTenantNames) {
+                if(!isAdded() || roomAdapter==null) return;
+                roomAdapter.setRoomTenantNames(roomTenantNames);
+            }
+            @Override
+            public void onFailure(Exception e) {
+                if(!isAdded() || roomAdapter==null) return;
+                roomAdapter.setRoomTenantNames(new HashMap<>());
+            }
+        });
+    }
+
     // lọc + tkiem
     private void applyFilters(){
         String keyword = edtSearchRoom.getText().toString().trim().toLowerCase();  // chuan hoa nd tim kiem

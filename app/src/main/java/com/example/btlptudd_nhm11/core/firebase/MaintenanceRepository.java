@@ -143,7 +143,6 @@ public class MaintenanceRepository {
     public void getMaintenancesByBuilding(String buildingId, OnMaintenanceLoadedListener listener) {
         db.collection(FirestoreCollections.MAINTENANCE)
                 .whereEqualTo("buildingId", buildingId)
-                .orderBy("createdAt", Query.Direction.DESCENDING)
                 .get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
                     List<Maintenance> list = new ArrayList<>();
@@ -154,6 +153,15 @@ public class MaintenanceRepository {
                             list.add(item);
                         }
                     }
+                    // Sắp xếp mới nhất lên trước ở client để tránh lỗi thiếu Composite Index trên Firestore
+                    java.util.Collections.sort(list, (a, b) -> {
+                        Timestamp ta = a != null ? (a.completedAt != null ? a.completedAt : a.createdAt) : null;
+                        Timestamp tb = b != null ? (b.completedAt != null ? b.completedAt : b.createdAt) : null;
+                        if (ta == null && tb == null) return 0;
+                        if (ta == null) return 1;
+                        if (tb == null) return -1;
+                        return tb.compareTo(ta);
+                    });
                     if (listener != null) listener.onSuccess(list);
                 })
                 .addOnFailureListener(e -> {
