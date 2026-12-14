@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">CozyKey</string>
+    <string name="login_admin_info">Đăng nhập tài khoản Quản trị để quản lý thu phí, hợp đồng &amp; danh sách cư dân tòa nhà.</string>
+    <string name="login_staff_info">Đăng nhập tài khoản Nhân viên vận hành để ghi điện nước, lập hóa đơn &amp; báo cáo sự cố tòa nhà.</string>
 </resources>
