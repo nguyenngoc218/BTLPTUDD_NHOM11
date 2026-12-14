@@ -112,7 +112,14 @@ public class OverviewFragment extends Fragment {
         // tt và id
         String uid = sessionManager.getCurrentUserId();
         String role = sessionManager.getCurrentUserRole();
-        tvAdminMeta.setText(!ValidationUtils.isEmpty(uid) ? "Toàn Quyền Quản trị • ID: "+uid : (!ValidationUtils.isEmpty(role) ? role : "Toàn quyền Quản Trị"));
+        // rút ngắn id tự sinh lại
+        if(!ValidationUtils.isEmpty(uid)){
+            String shortUid = uid.length() > 8
+                    ? uid.substring(0, 4).toUpperCase(Locale.getDefault()) + "..." + uid.substring(uid.length() - 4).toUpperCase(Locale.getDefault())
+                    : uid.toUpperCase(Locale.getDefault());
+            tvAdminMeta.setText("Toàn Quyền Quản trị • ID: " + shortUid);
+        }
+        //tvAdminMeta.setText(!ValidationUtils.isEmpty(uid) ? "Toàn Quyền Quản trị • ID: "+uid : (!ValidationUtils.isEmpty(role) ? role : "Toàn quyền Quản Trị"));
         // Gán nhãn tháng/năm hiện tại cho khu vực tài chính tổng quan
         Calendar now = Calendar.getInstance();
         tvFinancePeriodBadge.setText(String.format(Locale.getDefault(),"Tháng %02d/%04d",now.get(Calendar.MONTH)+1,now.get(Calendar.YEAR)));
@@ -240,8 +247,8 @@ public class OverviewFragment extends Fragment {
             chip.setInsetBottom(0);
             chip.setCornerRadius((int) (17*density));
             chip.setTextSize(12f);
-            chip.setText(isSelected ? "✓"+label:label);
-            int bgColor = ContextCompat.getColor(requireContext(), isSelected ? R.color.primary : R.color.surface_secondary);
+            chip.setText(isSelected ? "✓ "+label:label);
+            int bgColor = ContextCompat.getColor(requireContext(), isSelected ? R.color.primary : R.color.secondary_stat_container);
             int textColor = ContextCompat.getColor(requireContext(),isSelected ? R.color.on_primary : R.color.text_primary);
             chip.setBackgroundTintList(ColorStateList.valueOf(bgColor));
             chip.setTextColor(textColor);
@@ -253,7 +260,7 @@ public class OverviewFragment extends Fragment {
                     selectedBuildingId=null;
                 } else{
                     //TH2: bấm sang 1 thẻ lọc khác or ch chọn
-                    selectedBuildingId = b.buildingId; // cập nhật thành mã tướng ứng mà user chọn
+                    selectedBuildingId = b.buildingId; // cập nhật thành mã tương ứng mà user chọn
                 }
                 renderBuildingChips(buildings); // gọi lại hàm để vẽ ds có thẻ lọc và tô màu
                 renderBySelection(); // tính toán và hthi số liệu
@@ -282,10 +289,7 @@ public class OverviewFragment extends Fragment {
         tvMaintenanceRooms.setText(activeStats.maintenanceRooms+" Phiếu");
         tvMaintenanceRoomsNote.setText(activeStats.maintenanceRoomNames.isEmpty() ? "Không có": TextUtils.join(", ",activeStats.maintenanceRoomNames));
         tvTotalTenants.setText(activeStats.totalTenants + " Khách thuê");
-        // hóa đơn ch thu
-        tvNetProfitOverview.setText(FormatUtils.formatCurrency(activeStats.netProfit));
-        tvIncomeOverview.setText(FormatUtils.formatCurrency(activeStats.totalIncome));
-        tvExpenseOverriew.setText(FormatUtils.formatCurrency(activeStats.totalExpense));
+
         // biểu đồ cột
         // danh sách rỗng bars để chứa dữ liệu các cột sẽ hiển thị lên biểu đồ.
         List<RevenueBarChartView.BarItem> bars = new ArrayList<>();
@@ -300,6 +304,33 @@ public class OverviewFragment extends Fragment {
             bars.add(new RevenueBarChartView.BarItem(label,rev,hightlight));
         }
         revenueBarChartView.setData(bars); // Truyền toàn bộ danh sách cột vừa tạo vào view biểu đồ để kích hoạt vẽ lại lên màn hình ( trong setData chứa invalidate())
+
+        // hóa đơn ch thu
+        tvNetProfitOverview.setText(FormatUtils.formatCurrency(activeStats.netProfit));
+        tvIncomeOverview.setText(FormatUtils.formatCurrency(activeStats.totalIncome));
+        tvExpenseOverriew.setText(FormatUtils.formatCurrency(activeStats.totalExpense));
+        List<OverviewRepository.UnpaidInvoiceItem> filteredUnpaid = new ArrayList<>();
+        if (activeStats != null && activeStats.unpaidInvoices != null){
+            for(OverviewRepository.UnpaidInvoiceItem inv: activeStats.unpaidInvoices){
+                if(inv == null) continue;
+                if(isAll || selectedBuildingId.equals(inv.buildingId)){
+                    filteredUnpaid.add(inv);
+                }
+            }
+        }
+        int count = filteredUnpaid.size();
+        if(tvUnpaidBadge != null){
+            String label = (count == 0) ? "0 phiếu": String.format(Locale.getDefault(),"%02d hóa đơn",count);
+            tvUnpaidBadge.setText(label);
+        }
+        double totalUnpaid = 0.0;
+        for(OverviewRepository.UnpaidInvoiceItem inv : filteredUnpaid){
+            totalUnpaid += inv.amount;
+        }
+        if(tvTotalUnpaidAmount != null){
+            tvTotalUnpaidAmount.setText(FormatUtils.formatCurrency(totalUnpaid));
+        }
+        renderTopUnpaidInvoices(filteredUnpaid);
         // số nhân sự
         tvStaffTitle.setText(String.format(Locale.getDefault(),"Đội ngũ nhân sự (%02d nhân sự)",latestSummary.staffCount));
     }
@@ -313,7 +344,10 @@ public class OverviewFragment extends Fragment {
     }
     // tối đa 2 thẻ hóa đơn ch thu trong ds
     private void  renderTopUnpaidInvoices(List<OverviewRepository.UnpaidInvoiceItem> items){
-        layoutUnpaidInvoicesList.removeAllViews();
+        if (items == null || items.isEmpty()){
+            layoutUnpaidInvoicesList.removeAllViews();
+            return;
+        }
         float density = getResources().getDisplayMetrics().density;
         int limit = Math.min(items.size(), 2); // max hthi 2 hóa đơn
         for(int i=0;i<limit;i++){
@@ -330,14 +364,16 @@ public class OverviewFragment extends Fragment {
             rowCard.setLayoutParams(lp);
             rowCard.setRadius(10f*density);
             rowCard.setCardElevation(0f);
-            rowCard.setCardBackgroundColor(ContextCompat.getColor(requireContext(),R.color.surface_secondary));
+            rowCard.setCardBackgroundColor(ContextCompat.getColor(requireContext(),R.color.secondary_stat_container));
             rowCard.setStrokeWidth(0);
 // bố cục bên trong rowCard
             LinearLayout row = new LinearLayout(requireContext());
             row.setOrientation(LinearLayout.VERTICAL);
             row.setPadding((int) (10 * density), (int) (8 * density), (int) (10 * density), (int) (8 * density));
+            String roomText = !ValidationUtils.isEmpty(inv.roomLabel) ? inv.roomLabel.trim() : "Phòng";
+            String tenantText = !ValidationUtils.isEmpty(inv.tenantName) ? inv.tenantName.trim() :"";
             TextView tvTitle = new TextView(requireContext());
-            tvTitle.setText(inv.roomLabel + " - "+inv.tenantName);
+            tvTitle.setText(roomText+" - "+tenantText);
             tvTitle.setTextColor(ContextCompat.getColor(requireContext(),R.color.text_primary));
             tvTitle.setTextSize(12f);
             tvTitle.setTypeface(tvTitle.getTypeface(), Typeface.BOLD);

@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,6 +14,7 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.NumberPicker;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -165,7 +167,7 @@ public class MaintenanceHistoryFragment extends Fragment {
     private void updateMonthLabels() {
         String label = formMonthYear(selectedMonth,selectedYear);
         tvSelectdMonth.setText(label);
-        tvFinancialOverviewTitle.setText("Tông quan tài chính "+label);
+        tvFinancialOverviewTitle.setText("Tổng quan tài chính "+label);
     }
 
     private void loadRoomsandHistory() {
@@ -217,54 +219,51 @@ public class MaintenanceHistoryFragment extends Fragment {
         });
     }
 // hộp chọn tháng/ năm  (lich)
-    private  void showMonthPickerDialog(){
-        // Lưu danh sách cặp [tháng, năm]
-        List<int[]> monthYearOptions = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
-        // luôn mặc định ban đầu là tháng năm htai
-        Calendar cal = Calendar.getInstance(); // Mục đích là để dù tháng này chưa có phiếu bảo trì nào, người dùng vẫn luôn thấy tùy chọn của tháng hiện tại.
-        int m = cal.get(Calendar.MONTH)+1;
-        int y = cal.get(Calendar.YEAR);
-        monthYearOptions.add(new int[]{m,y});
-        labels.add(formMonthYear(m,y)); // Ví dụ: "Tháng 12/2026"
-        // quét dlieu đê tim nhưng tháng/nam có dlieu
-        for(Maintenance me: allMaintenances) {
-            Date d = resolveDate(me); // lấy ngy thực hiện tạo phiếu
-            if(d==null) continue;
-            Calendar itemCal = Calendar.getInstance();
-            itemCal.setTime(d);
-            int itemM = itemCal.get(Calendar.MONTH)+1;
-            int itemY = itemCal.get(Calendar.YEAR);
-            // chẹck capk m-y có trong ds ch
-            boolean exists = false;
-            for (int[] pair : monthYearOptions){
-                if(pair[0] == itemM && pair[1] == itemY){
-                    exists=true;
-                    break; // có thì bỏ qua
-                }
-            }
-            // nếu ch có thì thêm ds chọn
-            if(!exists){
-                monthYearOptions.add(new int[] {itemM,itemY});
-                labels.add(formMonthYear(itemM,itemY));
-            }
-        }
-        // mở alert để chọn
-        new AlertDialog.Builder(requireContext())
-                .setTitle("Chọn tháng/năm")
-                //Chuyển List<String> labels thành mảng String[] (vì Android yêu cầu kiểu mảng) để hiển thị thành danh sách các dòng có thể bấm được.
-                .setItems(labels.toArray(new String[0]),(dialog,which) -> {   // (dialog,which) Sự kiện xảy ra khi người dùng chạm vào một dòng
-                    // lấy cặp m-y tại vtri which
-                    int[] chosen = monthYearOptions.get(which);
-                    selectedMonth=chosen[0];
-                    selectedYear = chosen[1];
-                    // cập nhật labels(chữ) $ chạy lọc
-                    updateMonthLabels();
-                    applyFiltersAndSummary();
-                })
-                .show();
-    }
+    private void showMonthPickerDialog() {
+        if (!isAdded()) return;
+        float density = getResources().getDisplayMetrics().density;
+        int pad = (int) (16 * density);
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.HORIZONTAL);
+        container.setGravity(Gravity.CENTER);
+        container.setPadding(pad, pad, pad, pad);
 
+        Calendar cal = Calendar.getInstance();
+        int currentYear = cal.get(Calendar.YEAR);
+
+        NumberPicker monthPicker = new NumberPicker(requireContext());
+        monthPicker.setMinValue(1);
+        monthPicker.setMaxValue(12);
+        monthPicker.setValue(selectedMonth);
+        monthPicker.setFormatter(val -> String.format(Locale.getDefault(), "Tháng %02d", val));
+        monthPicker.setWrapSelectorWheel(false);
+
+        NumberPicker yearPicker = new NumberPicker(requireContext());
+        yearPicker.setMinValue(currentYear - 5);
+        yearPicker.setMaxValue(currentYear + 1);
+        yearPicker.setValue(selectedYear);
+        yearPicker.setWrapSelectorWheel(false);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMarginEnd((int) (12 * density));
+
+        container.addView(monthPicker, lp);
+        container.addView(yearPicker, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        new AlertDialog.Builder(requireContext())
+            .setTitle("Chọn tháng - năm")
+            .setView(container)
+            .setPositiveButton("Áp dụng", (dialog, which) -> {
+                selectedMonth = monthPicker.getValue();
+                selectedYear = yearPicker.getValue();
+                updateMonthLabels();
+                applyFiltersAndSummary();
+            })
+            .setNegativeButton("Hủy", null)
+            .show();
+    }
     private Date resolveDate(Maintenance m) {
         /*
 	    Nếu phiếu đã sửa xong (completedAt != null), lấy completedAt (vì chi phí sửa chữa thường được tính vào tháng thực tế hoàn thành ).
@@ -296,6 +295,7 @@ public class MaintenanceHistoryFragment extends Fragment {
             }
             // Chuẩn bị dữ liệu text của phiếu (chuyển về chữ thường để tìm kiếm không phân biệt hoa/thường)
             String roomLabel = historyAdapter.getRoomShortLabel(item.roomId);
+            roomLabel = roomLabel != null ? roomLabel.toLowerCase(Locale.getDefault()) : "";
             String title = item.title != null ? item.title.toLowerCase(Locale.getDefault()) : "";
             String desc = item.description != null ? item.description.toLowerCase(Locale.getDefault()) : "";
             String tech = item.handledBy != null ? item.handledBy.toLowerCase(Locale.getDefault()) : "";

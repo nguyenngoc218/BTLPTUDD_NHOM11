@@ -1,6 +1,7 @@
 package com.example.btlptudd_nhm11.ui.room;
 
 import android.content.Context;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,12 +17,17 @@ import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.models.Room;
 import com.example.btlptudd_nhm11.core.utils.FormatUtils;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
+import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.RoomViewHolder> {
+    // Map lưu tên người đại diện ký hợp đồng theo roomId (hoặc documentId của phòng)
+    private final Map<String, String> roomTenantNames = new HashMap<>();
     private List<Room> roomList = new ArrayList<>();  // tạo ds p cần hthi
     private  final boolean isAdmin;
     private final OnRoomActionListener listener; // gửi sk tương tác về frag/act cha
@@ -43,6 +49,28 @@ public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.RoomViewHolder
         this.roomList = list != null ? list : new ArrayList<>();
         notifyDataSetChanged();
     }
+    // Cập nhật bản đồ tên người đại diện ký hợp đồng theo từng phòng
+    public void setRoomTenantNames(Map<String, String> tenantNameByRoomId) {
+        roomTenantNames.clear();
+        if (tenantNameByRoomId != null) {
+            for (Map.Entry<String, String> entry : tenantNameByRoomId.entrySet()) {
+                if (!TextUtils.isEmpty(entry.getKey()) && !TextUtils.isEmpty(entry.getValue())) {
+                    roomTenantNames.put(entry.getKey().trim(), entry.getValue().trim());
+                }
+            }
+        }
+        notifyDataSetChanged();
+    }
+
+    private String resolveTenantDisplay(Room room) {
+        if (room != null && !TextUtils.isEmpty(room.roomId)) {
+            String mappedName = roomTenantNames.get(room.roomId.trim());
+            if (!TextUtils.isEmpty(mappedName)) {
+                return  mappedName;
+            }
+        }
+        return "● Đã có khách thuê";
+    }
     @NonNull
     @Override
     public RoomViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -63,25 +91,34 @@ public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.RoomViewHolder
         String desc = (room.description != null && !room.description.isEmpty()) ? " • " + room.description : "";
         holder.tvRoomMeta.setText("Tầng "+room.floor + " • " +(int) room.area+ "m²" + desc );
         // gia thue + coc
-        holder.tvRoomPrice.setText(FormatUtils.formatCurrency(room.roomPrice)+"/th");
-        holder.tvRoomDeposit.setText(FormatUtils.formatCurrency(room.deposit));
+        holder.tvRoomPrice.setText(formatCompactPrice(room.roomPrice)+"/th");
+        holder.tvRoomDeposit.setText(formatCompactPrice(room.deposit));
         // trạng thái p
         boolean isOccupied = "OCCUPIED".equalsIgnoreCase(room.status);
         if (isOccupied) {
             holder.tvRoomStatus.setText("Đang thuê");
             holder.tvRoomStatus.setBackgroundResource(R.drawable.bg_status_success);
             holder.tvRoomStatus.setTextColor(ContextCompat.getColor(context,R.color.success));
-            // để tạm thoiwf tt khách
-            holder.tvTenantInfo.setText("● Đã có khách thuê");
-            holder.tvTenantInfo.setTextColor(ContextCompat.getColor(context, R.color.success));
+// Hiển thị tên người đại diện ký hợp đồng nếu có, fallback về nhãn mặc định nếu chưa map được
+            holder.tvTenantInfo.setText(resolveTenantDisplay(room));
+            holder.tvTenantInfo.setTextColor(ContextCompat.getColor(context, R.color.text_primary));
+            android.graphics.drawable.Drawable icon = ContextCompat.getDrawable(context, R.drawable.ic_account); // đổi thành tên drawable icon của bạn nếu khác
+            if (icon != null) {
+                icon.setTint(ContextCompat.getColor(context, R.color.text_primary));
+                int size = (int) (14 * context.getResources().getDisplayMetrics().density);
+                icon.setBounds(0, 0, size, size);
+                holder.tvTenantInfo.setCompoundDrawables(icon, null, null, null);
+                holder.tvTenantInfo.setCompoundDrawablePadding((int) (6 * context.getResources().getDisplayMetrics().density));
+            }
             holder.btAddTenant.setText("Cập nhật khách thuê"); // Đã có khách -> đổi chữ nút thành Sửa khách
         } else {
             holder.tvRoomStatus.setText("Còn trống");
             holder.tvRoomStatus.setBackgroundResource(R.drawable.bg_status_error);
             holder.tvRoomStatus.setTextColor(ContextCompat.getColor(context, R.color.error));
-// tạm thời
+
+            holder.tvTenantInfo.setCompoundDrawables(null, null, null, null);
             holder.tvTenantInfo.setText("✓ Sẵn sàng dọn vào");
-            holder.tvTenantInfo.setTextColor(ContextCompat.getColor(context, R.color.error));
+            holder.tvTenantInfo.setTextColor(ContextCompat.getColor(context, R.color.success));
             // Chưa có khách -> giữ nút thêm Khách thuê
             holder.btAddTenant.setText("+ Thêm Khách thuê");
         }
@@ -136,5 +173,36 @@ public class RoomAdapter extends RecyclerView.Adapter<RoomAdapter.RoomViewHolder
             btViewRoom = itemView.findViewById(R.id.bt_view_room);
             btRoomMore = itemView.findViewById(R.id.bt_room_more);
         }
+    }
+    // thu ngắn giá tiền cho form 1x2
+    // Quy đổi: >= 1.000.000.000 -> "B", >= 1.000.000 -> "M", >= 1.000 -> "K", dưới 1.000 -> "đ"
+    private String formatCompactPrice(double amount) {
+        if (amount <= 0) {
+            return "0 đ";
+        }
+        double abs = Math.abs(amount);
+        String sign = amount < 0 ? "-" : "";
+
+        if (abs >= 1_000_000_000d) {
+            double val = abs / 1_000_000_000d;
+            return sign + formatTrimmedDecimal(val) + "B";
+        }
+        if (abs >= 1_000_000d) {
+            double val = abs / 1_000_000d;
+            return sign + formatTrimmedDecimal(val) + "M";
+        }
+        if (abs >= 1_000d) {
+            double val = abs / 1_000d;
+            return sign + formatTrimmedDecimal(val) + "K";
+        }
+        return sign + String.format(java.util.Locale.getDefault(), "%.0f đ", abs);
+    }
+    // Bỏ số 0 thập phân thừa (ví dụ: 4.0 -> "4", 4.5 -> "4.5")
+    private String formatTrimmedDecimal(double value) {
+        long roundedTenths = Math.round(value * 10.0);
+        if (roundedTenths % 10 == 0) {
+            return String.valueOf(roundedTenths / 10);
+        }
+        return String.format(java.util.Locale.getDefault(), "%.1f", roundedTenths / 10.0);
     }
 }

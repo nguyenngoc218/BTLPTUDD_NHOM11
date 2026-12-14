@@ -171,14 +171,14 @@ public class RevenueBarChartView extends View {
     // Rút gọn số tiền lớn thành dạng B (tỷ), M (triệu), K (nghìn) hoặc số nguyên để hiển thị gọn trên đầu cột
     private String formatCompactAmount(double value) {
         if(value >= 1_000_000_000d){
-            return String.format(Locale.getDefault(),"%1.fB",value/1_000_000_000d);
+            return String.format(Locale.getDefault(),"%.1fB",value/1_000_000_000d);
         }
         if(value >= 1_000_000d){
-            return String.format(Locale.getDefault(),"%1.fM",value/1_000_000d);
+            return String.format(Locale.getDefault(),"%.1fM",value/1_000_000d);
         }
         if(value >= 1_000d){
-            return String.format(Locale.getDefault(),"%0.fK",value/1_000d);
+            return String.format(Locale.getDefault(),"%.0fK",value/1_000d);
         }
-        return String.format(Locale.getDefault(),"%0.f",value);
+        return String.format(Locale.getDefault(),"%.0f",value);
     }
 }

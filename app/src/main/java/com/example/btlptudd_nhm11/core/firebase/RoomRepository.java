@@ -2,6 +2,7 @@ package com.example.btlptudd_nhm11.core.firebase;
 
 import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
 import com.example.btlptudd_nhm11.core.models.Room;
+import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -34,6 +35,74 @@ public class RoomRepository {
     public interface OnActionCompleteListener {
         void onSuccess();
         void onFailure(Exception e);
+    }
+    public interface OnRoomTenantNamesLoadedListener {
+        void onSuccess(Map<String, String> roomTenantNames);
+        void onFailure(Exception e);
+    }
+
+    // [CẬP NHẬT] Truy vấn hợp đồng theo buildingId + khách thuê để lấy tên người đại diện ký hợp đồng theo từng phòng
+    public void getRoomRepresentativeNames(String buildingId, OnRoomTenantNamesLoadedListener listener) {
+        if (ValidationUtils.isEmpty(buildingId)) {
+            listener.onSuccess(new HashMap<>());
+            return;
+        }
+
+        FirebaseFirestore db = FirebaseHelper.getFirestore();
+        db.collection(FirestoreCollections.CONTRACTS)
+                .whereEqualTo("buildingId", buildingId)
+                .get()
+                .addOnSuccessListener(contractSnap -> {
+                    // Ưu tiên hợp đồng đang hiệu lực (ACTIVE) nếu có nhiều hợp đồng trên cùng 1 phòng
+                    Map<String, String> roomToTenantId = new HashMap<>();
+                    for (QueryDocumentSnapshot cDoc : contractSnap) {
+                        String cRoomId = cDoc.getString("roomId");
+                        String cTenantId = cDoc.getString("tenantId");
+                        String cStatus = cDoc.getString("status");
+                        if (!ValidationUtils.isEmpty(cRoomId) && !ValidationUtils.isEmpty(cTenantId)) {
+                            String rKey = cRoomId.trim();
+                            if (!roomToTenantId.containsKey(rKey)
+                                    || TenantContractFirestoreRepository.STATUS_ACTIVE.equalsIgnoreCase(cStatus)) {
+                                roomToTenantId.put(rKey, cTenantId.trim());
+                            }
+                        }
+                    }
+
+                    if (roomToTenantId.isEmpty()) {
+                        listener.onSuccess(new HashMap<>());
+                        return;
+                    }
+
+                    db.collection(FirestoreCollections.TENANTS)
+                            .get()
+                            .addOnSuccessListener(tenantSnap -> {
+                                Map<String, String> tenantIdToName = new HashMap<>();
+                                for (QueryDocumentSnapshot tDoc : tenantSnap) {
+                                    String tId = tDoc.getString("tenantId");
+                                    if (ValidationUtils.isEmpty(tId)) {
+                                        tId = tDoc.getId();
+                                    }
+                                    String fullName = tDoc.getString("fullName");
+                                    if (ValidationUtils.isEmpty(fullName)) {
+                                        fullName = tDoc.getString("name");
+                                    }
+                                    if (!ValidationUtils.isEmpty(tId) && !ValidationUtils.isEmpty(fullName)) {
+                                        tenantIdToName.put(tId.trim(), fullName.trim());
+                                    }
+                                }
+
+                                Map<String, String> result = new HashMap<>();
+                                for (Map.Entry<String, String> entry : roomToTenantId.entrySet()) {
+                                    String repName = tenantIdToName.get(entry.getValue());
+                                    if (!ValidationUtils.isEmpty(repName)) {
+                                        result.put(entry.getKey(), repName);
+                                    }
+                                }
+                                listener.onSuccess(result);
+                            })
+                            .addOnFailureListener(listener::onFailure);
+                })
+                .addOnFailureListener(listener::onFailure);
     }
 
     // 1. Lấy danh sách phòng theo buildingId

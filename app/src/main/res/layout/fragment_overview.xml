@@ -519,7 +519,7 @@
                             android:layout_width="28dp"
                             android:layout_height="28dp"
                             android:layout_marginStart="6dp"
-                            android:background="@drawable/bg_pill_secondary"
+                            android:background="@drawable/bg_pill_stat_secondary"
                             android:clickable="true"
                             android:contentDescription="Mở thống kê chi tiết"
                             android:focusable="true"

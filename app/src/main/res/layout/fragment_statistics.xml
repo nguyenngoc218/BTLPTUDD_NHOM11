@@ -239,7 +239,7 @@
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
-                                    android:src="@drawable/ic_invoices"
+                                    android:src="@drawable/currency_exchange"
                                     app:tint="@color/primary" />
                             </LinearLayout>
                         </LinearLayout>
@@ -560,7 +560,7 @@
                                     <View
                                         android:layout_width="10dp"
                                         android:layout_height="10dp"
-                                        android:background="@color/text_primary" />
+                                        android:background="@color/primary_container" />
 
                                     <TextView
                                         style="@style/TextAppearance.CozyKey.Caption"
@@ -654,9 +654,9 @@
                                 android:gravity="center">
 
                                 <ImageView
-                                    android:layout_width="18dp"
-                                    android:layout_height="18dp"
-                                    android:src="@drawable/ic_statistics1"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
+                                    android:src="@drawable/attach_money"
                                     app:tint="@color/primary" />
                             </LinearLayout>
 
