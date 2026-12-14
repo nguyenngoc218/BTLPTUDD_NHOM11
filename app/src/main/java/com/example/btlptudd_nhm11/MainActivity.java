@@ -1,5 +1,6 @@
 package com.example.btlptudd_nhm11;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
@@ -13,6 +14,7 @@ import androidx.fragment.app.FragmentManager;
 import com.example.btlptudd_nhm11.core.firebase.BuildingRepository;
 import com.example.btlptudd_nhm11.core.models.Building;
 import com.example.btlptudd_nhm11.core.utils.CloudinaryHelper;
+import com.example.btlptudd_nhm11.core.utils.IntentsKey;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.ui.building.BuildingFragment;
 import com.example.btlptudd_nhm11.ui.overview_admin.OverviewFragment;
@@ -31,12 +33,18 @@ public class MainActivity extends AppCompatActivity {
     private boolean isAdmin = true; // Tạm thời để true/false test 2 quyền, sau lấy từ Session/Intent
     private final BottomNavigationView.OnItemSelectedListener navItemSelectedListener = item -> {
         int itemId = item.getItemId();
-        if(!isAdmin && itemId==R.id.nav_rooms){
+        if (!isAdmin && itemId == R.id.nav_rooms) {
             handleStaffRoomsTabClick();
-            return  true;
+            return true;
         }
-        Fragment targetFragment = isAdmin ? getAdminFragment(item.getItemId()) : getStaffFragment(item.getItemId());
-        if(targetFragment != null){
+        if (itemId == R.id.nav_invoices) {
+            Intent intent = new Intent(MainActivity.this, InvoiceMainActivity.class);
+            intent.putExtra(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "STAFF");
+            startActivity(intent);
+            return false;
+        }
+        Fragment targetFragment = isAdmin ? getAdminFragment(itemId) : getStaffFragment(itemId);
+        if (targetFragment != null) {
             openRootFragment(targetFragment);
             return true;
         }
@@ -166,14 +174,11 @@ public class MainActivity extends AppCompatActivity {
 
     private Fragment getAdminFragment(int itemId) {
         if (itemId == R.id.nav_overview) {
-            return new OverviewFragment(); // Thay bằng OverviewFragment()
+            return new OverviewFragment();
         } else if (itemId == R.id.nav_rooms) {
-            return BuildingFragment.newInstance(false); // Thay bằng BuildingsFragment.newInstance(true)
-        } else if (itemId == R.id.nav_invoices) {
-            return new Fragment(); // Thay bằng AdminInvoicesFragment()
+            return BuildingFragment.newInstance(false);
         } else if (itemId == R.id.nav_statistics) {
-            // màn tke vs mặc định ban đầu ở chế độ tất cả tnha
-            return StatisticsFragment.newInstance(StatisticsRepository.ALL_BUILDINGS_ID,"Tất cả tòa nhà");
+            return StatisticsFragment.newInstance(StatisticsRepository.ALL_BUILDINGS_ID, "Tất cả tòa nhà");
         } else if (itemId == R.id.nav_settings) {
             return new AdminSettingsFragment();
         }

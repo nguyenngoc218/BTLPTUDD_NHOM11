@@ -14,20 +14,23 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
 import com.example.btlptudd_nhm11.core.firebase.BillingFirestoreRepository;
+import com.example.btlptudd_nhm11.core.firebase.MaintenanceRepository;
 import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
 import com.example.btlptudd_nhm11.core.models.Building;
 import com.example.btlptudd_nhm11.core.models.Invoice;
@@ -36,10 +39,13 @@ import com.example.btlptudd_nhm11.core.models.Payment;
 import com.example.btlptudd_nhm11.core.models.Room;
 import com.example.btlptudd_nhm11.core.models.UtilityReading;
 import com.example.btlptudd_nhm11.core.utils.IntentsKey;
+import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceHistoryFragment;
+import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceReportFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -57,24 +63,26 @@ import java.util.Set;
 public class InvoiceMainActivity extends AppCompatActivity {
 
     public static final String EXTRA_ROLE = "extra_role";
+    public static final String EXTRA_TARGET_TAB = "target_tab";
+    public static final String REQUEST_KEY_MAINTENANCE = "request_maintenance_update";
     public static final String ROLE_ADMIN = "ADMIN";
     public static final String ROLE_STAFF = "STAFF";
 
     private String currentRole = ROLE_ADMIN;
     @Nullable
-    private String selectedBuildingId = null; // null = tất cả tòa
+    private String selectedBuildingId = null; // Để null nghĩa là đang chọn tất cả các tòa
 
     private boolean filterUnpaid = false;
     private boolean filterPaid = false;
 
-    // Header & Dashboard Banner
+    // Phần đầu trang và banner tổng quan
     private FrameLayout headerCommonContainer;
     private TextView tvShortcutPaymentHistoryTop;
     private MaterialButton btnSelectBuildingCycle;
     private TextView tvDashboardTitle;
     private TextView tvDashboardSubtitle;
 
-    // KPI Admin & Staff
+    // Chỉ số KPI cho Admin và Nhân viên
     private LinearLayout layoutKpiAdminOverview;
     private TextView tvKpiExpectedAmount;
     private TextView tvKpiRecordedRooms;
@@ -88,12 +96,12 @@ public class InvoiceMainActivity extends AppCompatActivity {
     private TextView tvStatUnrecordedRooms;
     private TextView tvStatUnrecordedSub;
 
-    // Meter Section
+    // Khu vực ghi chỉ số điện nước
     private LinearLayout layoutMeterSection;
     private TextView tvPendingMeterBadge;
     private RecyclerView rvPendingMeterRooms;
 
-    // Invoice Section & Filters
+    // Khu vực hóa đơn và bộ lọc
     private LinearLayout layoutInvoiceListSection;
     private TextView tvSectionInvoiceTitle;
     private TextView tvRecordedBadge;
@@ -105,7 +113,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
     private MaterialCardView cardPreviewUnpaidRoom;
     private MaterialButton btnPreviewConfirmPayment;
 
-    // Collection, Debt & Payment History
+    // Khu vực thu chi, công nợ và lịch sử thanh toán
     private LinearLayout layoutCollectionDebt;
     private TextView tvCollectionRate;
     private MaterialCardView cardCollectedActual;
@@ -117,7 +125,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
     private LinearLayout btnOpenPaymentHistory;
     private RecyclerView rvRecentPayments;
 
-    // Maintenance Section
+    // Khu vực bảo trì và sửa chữa
     private LinearLayout layoutMaintenanceSection;
     private TextView tvMaintenanceCountBadge;
     private MaterialButton btnAddMaintenanceSv3;
@@ -127,15 +135,18 @@ public class InvoiceMainActivity extends AppCompatActivity {
     private TextView tvMaintenanceExpenseCount;
     private RecyclerView rvMaintenanceExpenses;
 
-    // Bottom Navigation
+    // Thanh điều hướng dưới cùng
     private BottomNavigationView bottomNavInvoice;
+    @Nullable
+    private View fragmentOverlayContainer;
 
-    // Launchers
+    // Trình khởi chạy kết quả Activity
     private ActivityResultLauncher<Intent> meterBillingLauncher;
 
-    // Firebase & Repository
+    // Đối tượng Firebase và Repository
     private final FirebaseFirestore db = FirebaseHelper.getFirestore();
     private final BillingFirestoreRepository billingRepo = new BillingFirestoreRepository();
+    private final MaintenanceRepository maintenanceRepository = new MaintenanceRepository();
 
     // Dữ liệu nguồn đồng bộ trực tiếp từ Firestore
     private final List<Building> allBuildings = new ArrayList<>();
@@ -151,7 +162,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
 
     private final InvoiceDataHelper dataHelper = new InvoiceDataHelper();
 
-    // Adapters
+    // Các Adapter hiển thị danh sách
     private PendingMeterAdapter meterAdapter;
     private InvoiceRoomAdapter invoiceAdapter;
     private RecentPaymentAdapter recentPaymentAdapter;
@@ -186,6 +197,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
 
         registerLaunchers();
         initViews();
+        setupFragmentNavigation();
         setupRecyclerViews();
         setupListeners();
         applyRoleVisibility();
@@ -205,10 +217,87 @@ public class InvoiceMainActivity extends AppCompatActivity {
                 result -> {
                     if (result.getResultCode() == RESULT_OK) {
                         dataHelper.syncAllFromFirestore();
-                        Toast.makeText(this, "Đã cập nhật dữ liệu từ hệ thống", Toast.LENGTH_SHORT).show();
+                        showFeedback("Đã cập nhật dữ liệu từ hệ thống");
                     }
                 }
         );
+    }
+
+    private void setupFragmentNavigation() {
+        FragmentManager fm = getSupportFragmentManager();
+
+        fm.setFragmentResultListener(REQUEST_KEY_MAINTENANCE, this, (requestKey, bundle) -> {
+            dataHelper.syncAllFromFirestore();
+            String msg = bundle.getString("message");
+            if (!TextUtils.isEmpty(msg)) {
+                showFeedback(msg);
+            }
+        });
+
+        fm.addOnBackStackChangedListener(() -> {
+            boolean hasFragment = fm.getBackStackEntryCount() > 0;
+            if (fragmentOverlayContainer != null) {
+                fragmentOverlayContainer.setVisibility(hasFragment ? View.VISIBLE : View.GONE);
+            }
+            if (!hasFragment) {
+                dataHelper.syncAllFromFirestore();
+            }
+        });
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (fm.getBackStackEntryCount() > 0) {
+                    fm.popBackStack();
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
+    }
+
+    private void openMaintenanceFragment(@NonNull Fragment fragment, @Nullable Bundle args) {
+        Bundle finalArgs = args != null ? new Bundle(args) : new Bundle();
+        boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
+        finalArgs.putBoolean(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
+        finalArgs.putString(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
+        if (!TextUtils.isEmpty(selectedBuildingId) && !finalArgs.containsKey(IntentsKey.EXTRA_BUILDING_ID)) {
+            finalArgs.putString(IntentsKey.EXTRA_BUILDING_ID, selectedBuildingId);
+        }
+        fragment.setArguments(finalArgs);
+
+        int containerId = resolveFragmentContainerId();
+        if (fragmentOverlayContainer != null) {
+            fragmentOverlayContainer.setVisibility(View.VISIBLE);
+        }
+
+        getSupportFragmentManager()
+                .beginTransaction()
+                .replace(containerId, fragment)
+                .addToBackStack(fragment.getClass().getSimpleName())
+                .commit();
+    }
+
+    private int resolveFragmentContainerId() {
+        if (fragmentOverlayContainer != null && fragmentOverlayContainer.getId() != View.NO_ID) {
+            return fragmentOverlayContainer.getId();
+        }
+        ViewGroup root = findViewById(android.R.id.content);
+        androidx.fragment.app.FragmentContainerView containerView =
+                new androidx.fragment.app.FragmentContainerView(this);
+        int generatedId = View.generateViewId();
+        containerView.setId(generatedId);
+        containerView.setBackgroundColor(Color.WHITE);
+        containerView.setClickable(true);
+        containerView.setFocusable(true);
+        containerView.setElevation(16f * getResources().getDisplayMetrics().density);
+        root.addView(containerView, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        fragmentOverlayContainer = containerView;
+        return generatedId;
     }
 
     private void resetFiltersToDefault() {
@@ -351,8 +440,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
 
                         @Override
                         public void onError(@NonNull Exception e) {
-                            Toast.makeText(InvoiceMainActivity.this,
-                                    "Lỗi ghi nhận thanh toán: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                            showFeedback("Lỗi ghi nhận thanh toán: " + e.getMessage());
                         }
                     });
         }
@@ -362,12 +450,18 @@ public class InvoiceMainActivity extends AppCompatActivity {
                 syncAllFromFirestore();
                 return;
             }
-            db.collection("maintenance")
-                    .document(item.maintenanceId)
-                    .delete()
-                    .addOnSuccessListener(unused -> syncAllFromFirestore())
-                    .addOnFailureListener(e -> Toast.makeText(InvoiceMainActivity.this,
-                            "Lỗi xóa phiếu bảo trì: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+            maintenanceRepository.deleteMaintenance(item.maintenanceId, new MaintenanceRepository.OnActionCompleteListener() {
+                @Override
+                public void onSuccess() {
+                    syncAllFromFirestore();
+                    showFeedback("Đã xóa phiếu bảo trì");
+                }
+
+                @Override
+                public void onFailure(Exception e) {
+                    showFeedback("Lỗi xóa phiếu bảo trì: " + (e != null ? e.getMessage() : ""));
+                }
+            });
         }
     }
 
@@ -435,6 +529,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
         rvMaintenanceExpenses = findViewById(R.id.rvMaintenanceExpenses);
 
         bottomNavInvoice = findViewById(R.id.bottomNavInvoice);
+        fragmentOverlayContainer = null;
 
         if (chipFilterCycle != null) {
             chipFilterCycle.setVisibility(View.GONE);
@@ -473,13 +568,12 @@ public class InvoiceMainActivity extends AppCompatActivity {
         maintenanceAdapter = new MaintenanceExpenseAdapter(new MaintenanceExpenseAdapter.OnMaintenanceActionListener() {
             @Override
             public void onEdit(Maintenance item) {
-                Toast.makeText(InvoiceMainActivity.this, "Sửa phiếu: " + safeText(item.title), Toast.LENGTH_SHORT).show();
+                openMaintenanceReportScreen(item);
             }
 
             @Override
             public void onDelete(Maintenance item) {
-                deleteMaintenanceItem(item);
-                Toast.makeText(InvoiceMainActivity.this, "Đã xóa phiếu bảo trì", Toast.LENGTH_SHORT).show();
+                confirmDeleteMaintenance(item);
             }
         });
         rvMaintenanceExpenses.setAdapter(maintenanceAdapter);
@@ -519,7 +613,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
                     return;
                 }
             }
-            Toast.makeText(this, "Không có hóa đơn chờ thanh toán", Toast.LENGTH_SHORT).show();
+            showFeedback("Không có hóa đơn chờ thanh toán");
         });
 
         cardCollectedActual.setOnClickListener(v -> {
@@ -532,11 +626,9 @@ public class InvoiceMainActivity extends AppCompatActivity {
             rvInvoices.requestFocus();
         });
 
-        btnOpenMaintenanceHistory.setOnClickListener(v ->
-                Toast.makeText(this, "Xem lịch sử bảo trì", Toast.LENGTH_SHORT).show());
+        btnOpenMaintenanceHistory.setOnClickListener(v -> openMaintenanceHistoryScreen());
 
-        btnAddMaintenanceSv3.setOnClickListener(v ->
-                Toast.makeText(this, "Thêm phiếu bảo trì mới", Toast.LENGTH_SHORT).show());
+        btnAddMaintenanceSv3.setOnClickListener(v -> openMaintenanceReportScreen(null));
 
         if (bottomNavInvoice != null) {
             bottomNavInvoice.setSelectedItemId(R.id.nav_invoices);
@@ -547,17 +639,94 @@ public class InvoiceMainActivity extends AppCompatActivity {
                     return true;
                 }
 
-                String title = item.getTitle() != null ? item.getTitle().toString().trim() : "";
-                // Khi ghép nối các nhánh khác, thay Toast bằng Intent tới Activity/Fragment tương ứng:
-                // if (itemId == R.id.nav_overview) { ... }
-                // if (itemId == R.id.nav_rooms) { ... }
-                // if (itemId == R.id.nav_statistics) { ... }
-                // if (itemId == R.id.nav_settings) { ... }
+                boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
+                Intent intent = new Intent(InvoiceMainActivity.this, MainActivity.class);
+                intent.putExtra(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
+                intent.putExtra(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
+                if (!TextUtils.isEmpty(selectedBuildingId)) {
+                    intent.putExtra(IntentsKey.EXTRA_BUILDING_ID, selectedBuildingId);
+                }
 
-                Toast.makeText(this, "Chuyển sang: " + title, Toast.LENGTH_SHORT).show();
+                if (itemId == R.id.nav_overview) {
+                    intent.putExtra(EXTRA_TARGET_TAB, "overview");
+                } else if (itemId == R.id.nav_tasks) {
+                    intent.putExtra(EXTRA_TARGET_TAB, "tasks");
+                } else if (itemId == R.id.nav_rooms) {
+                    intent.putExtra(EXTRA_TARGET_TAB, "rooms");
+                } else if (itemId == R.id.nav_statistics) {
+                    intent.putExtra(EXTRA_TARGET_TAB, "statistics");
+                } else if (itemId == R.id.nav_settings) {
+                    intent.putExtra(EXTRA_TARGET_TAB, "settings");
+                } else if (itemId == R.id.nav_account) {
+                    intent.putExtra(EXTRA_TARGET_TAB, "account");
+                }
+
+                startActivity(intent);
+                finish();
                 return true;
             });
         }
+    }
+
+    @Nullable
+    private String resolveTargetBuildingId(@Nullable Maintenance editingItem) {
+        if (editingItem != null && !TextUtils.isEmpty(editingItem.buildingId)) {
+            return editingItem.buildingId.trim();
+        }
+        if (editingItem != null && !TextUtils.isEmpty(editingItem.roomId)) {
+            Room room = roomMap.get(editingItem.roomId.trim());
+            if (room != null && !TextUtils.isEmpty(room.buildingId)) {
+                return room.buildingId.trim();
+            }
+        }
+        if (!TextUtils.isEmpty(selectedBuildingId)) {
+            return selectedBuildingId.trim();
+        }
+        for (Building b : allBuildings) {
+            if (b != null && !TextUtils.isEmpty(b.buildingId)) {
+                return b.buildingId.trim();
+            }
+        }
+        return null;
+    }
+
+    private void openMaintenanceHistoryScreen() {
+        String targetBuildingId = resolveTargetBuildingId(null);
+        if (TextUtils.isEmpty(targetBuildingId)) {
+            showFeedback("Chưa có tòa nhà để xem lịch sử bảo trì");
+            return;
+        }
+        Building b = buildingMap.get(targetBuildingId);
+        String bName = (b != null && !TextUtils.isEmpty(b.buildingName)) ? b.buildingName.trim() : null;
+        openMaintenanceFragment(MaintenanceHistoryFragment.newInstance(targetBuildingId, bName), null);
+    }
+
+    private void openMaintenanceReportScreen(@Nullable Maintenance editingItem) {
+        String targetBuildingId = resolveTargetBuildingId(editingItem);
+        if (TextUtils.isEmpty(targetBuildingId)) {
+            showFeedback("Chưa có tòa nhà để lập phiếu bảo trì");
+            return;
+        }
+        Building b = buildingMap.get(targetBuildingId);
+        String bName = (b != null && !TextUtils.isEmpty(b.buildingName)) ? b.buildingName.trim() : null;
+        if (editingItem != null && !TextUtils.isEmpty(editingItem.maintenanceId)) {
+            openMaintenanceFragment(
+                    MaintenanceReportFragment.newInstance(targetBuildingId, bName, editingItem.maintenanceId),
+                    null
+            );
+        } else {
+            openMaintenanceFragment(MaintenanceReportFragment.newInstance(targetBuildingId, bName), null);
+        }
+    }
+
+    private void confirmDeleteMaintenance(Maintenance item) {
+        if (item == null) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Xóa phiếu bảo trì")
+                .setMessage("Bạn có chắc muốn xóa \"" + safeText(item.title) + "\"?")
+                .setPositiveButton("Xóa", (dialog, which) -> deleteMaintenanceItem(item))
+                .setNegativeButton("Hủy", null)
+                .show();
     }
 
     private void applyRoleVisibility() {
@@ -1127,11 +1296,19 @@ public class InvoiceMainActivity extends AppCompatActivity {
                 String note = etNote != null ? etNote.getText().toString().trim() : "";
                 confirmInvoicePayment(invoice, selectedMethod[0], note, roomLabel);
                 dialog.dismiss();
-                Toast.makeText(this, "Đã ghi nhận thanh toán cho " + roomLabel, Toast.LENGTH_SHORT).show();
+                showFeedback("Đã ghi nhận thanh toán cho " + roomLabel);
             });
         }
 
         dialog.show();
+    }
+
+    private void showFeedback(@Nullable String message) {
+        if (TextUtils.isEmpty(message)) return;
+        View anchor = bottomNavInvoice != null ? bottomNavInvoice : findViewById(android.R.id.content);
+        if (anchor != null) {
+            Snackbar.make(anchor, message, Snackbar.LENGTH_SHORT).show();
+        }
     }
 
     private String formatVnd(double amount) {
@@ -1150,7 +1327,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
     }
 
     // =========================================================================
-    // ADAPTERS NỘI BỘ CHO 3 RECYCLERVIEW CHÍNH + LỊCH SỬ THANH TOÁN
+    // CÁC ADAPTER NỘI BỘ CHO DANH SÁCH ĐỒNG HỒ, HÓA ĐƠN, BẢO TRÌ VÀ THANH TOÁN
     // =========================================================================
 
     static class PendingMeterAdapter extends RecyclerView.Adapter<PendingMeterAdapter.ViewHolder> {

@@ -111,7 +111,7 @@ public class MaintenanceReportFragment extends Fragment {
         fragment.setArguments(args);
         return fragment;
     }
-// tạo dtg cho chỉnh sửa
+    // tạo dtg cho chỉnh sửa
     public static MaintenanceReportFragment newInstance(String buildingId, String buildingName,String maintenanceId) {
         Bundle args = new Bundle();
         MaintenanceReportFragment fragment = new MaintenanceReportFragment();
@@ -378,7 +378,7 @@ public class MaintenanceReportFragment extends Fragment {
             }
         });
     }
-// tải ảnh để hiển th trên imageview
+    // tải ảnh để hiển th trên imageview
     private void loadImage(String imageUrl, ImageView targetView, TextView actionLabel) {
         if (ValidationUtils.isEmpty(imageUrl)) return;
         actionLabel.setText("Đổi ảnh");  // trong phiếu chỉnh sửa
@@ -389,7 +389,7 @@ public class MaintenanceReportFragment extends Fragment {
                 .error(R.drawable.ic_add_a_photo)
                 .into(targetView);
     }
-// tìm phong theo id và điền vào ô tkiem
+    // tìm phong theo id và điền vào ô tkiem
     private void selectRoomById(String targetRoomId) {
         // duyệt ds các dtg room gốc
         for (int i=0; i < roomList.size();i++){
@@ -512,7 +512,7 @@ public class MaintenanceReportFragment extends Fragment {
         uploadBeforeImageThenNext(report);
 
     }
-// nén và upload ảnh trc sửa chữa lên cloudinary
+    // nén và upload ảnh trc sửa chữa lên cloudinary
     private void uploadBeforeImageThenNext(Maintenance report) {
         // Th1: k chọn ảnh nào từ thư viện (phiếu k có ảnh) => bỏ qua k upload
         if(beforeImageUri == null){
@@ -581,7 +581,7 @@ public class MaintenanceReportFragment extends Fragment {
             }
         });
     }
-// luu or cập nhật
+    // luu or cập nhật
     private void saveOrUpdateReport(Maintenance report) {
         // Khởi tạo đối tượng lắng nghe kết quả (callback) dùng chung cho cả 2 trường hợp Thêm mới và Cập nhật
         // giúp tránh việc phải viết lặp lại code xử lý giao diện 2 lần
