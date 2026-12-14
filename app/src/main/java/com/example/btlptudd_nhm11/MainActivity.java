@@ -188,7 +188,7 @@ public class MainActivity extends AppCompatActivity {
         } else if (itemId == R.id.nav_invoices) {
             return new Fragment(); // Thay bằng StaffInvoicesFragment()
         } else if (itemId == R.id.nav_account) {
-            return new Fragment(); // Thay bằng StaffAccountFragment()
+            return new AdminSettingsFragment(); // Thay bằng StaffAccountFragment()
         }
         return null;
     }

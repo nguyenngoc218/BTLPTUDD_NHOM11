@@ -18,13 +18,16 @@ import androidx.fragment.app.Fragment;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.example.btlptudd_nhm11.InvoiceMainActivity;
 import com.example.btlptudd_nhm11.MainActivity;
 import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.OverviewRepository;
 import com.example.btlptudd_nhm11.core.firebase.StatisticsRepository;
 import com.example.btlptudd_nhm11.core.models.Building;
+import com.example.btlptudd_nhm11.core.models.Invoice;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.FormatUtils;
+import com.example.btlptudd_nhm11.core.utils.IntentsKey;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.example.btlptudd_nhm11.ui.building.BuildingFragment;
@@ -160,7 +163,17 @@ public class OverviewFragment extends Fragment {
             highlightAdminBottomTab(R.id.nav_settings);
             startActivity(new Intent(requireContext(), StaffListActivity.class));
         });
-
+        // mở sang trang hóa đơn
+        btnViewAll.setOnClickListener(v -> {
+            highlightAdminBottomTab(R.id.nav_invoices);
+            Intent intent = new Intent(requireContext(), InvoiceMainActivity.class);
+            intent.putExtra(IntentsKey.EXTRA_IS_ADMIN,true);
+            intent.putExtra(IntentsKey.EXTRA_USER_ROLE,"ADMIN");
+            if (!ValidationUtils.isEmpty(selectedBuildingId)) {
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_ID,selectedBuildingId);
+            }
+            startActivity(intent);
+        });
     }
 // Gọi hàm đồng bộ tab trên MainActivity
     private void highlightAdminBottomTab(int menuItemId) {

@@ -177,7 +177,7 @@ public class RevenueBarChartView extends View {
             return String.format(Locale.getDefault(),"%1.fM",value/1_000_000d);
         }
         if(value >= 1_000d){
-            return String.format(Locale.getDefault(),"%1.fK",value/1_000d);
+            return String.format(Locale.getDefault(),"%0.fK",value/1_000d);
         }
         return String.format(Locale.getDefault(),"%0.f",value);
     }
