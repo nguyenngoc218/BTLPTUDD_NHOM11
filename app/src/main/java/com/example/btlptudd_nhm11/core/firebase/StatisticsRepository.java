@@ -2,7 +2,10 @@ package com.example.btlptudd_nhm11.core.firebase;
 
 import androidx.annotation.NonNull;
 
+import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
 import com.example.btlptudd_nhm11.core.models.Building;
+import com.example.btlptudd_nhm11.core.models.Invoice;
+import com.example.btlptudd_nhm11.core.models.Maintenance;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
@@ -248,31 +251,161 @@ public class StatisticsRepository {
                             occupiedRooms++;
                         }
                     }
-
-                    // TODO: Nối InvoiceRepository của nhóm để tính paidRevenue, debtAmount, roomIncome, utilityIncome, serviceIncome
-                    // và lấy chi phí bảo trì theo buildingId + kỳ lọc
-                    StatisticsSummary summary = buildPeriodSummary(
+                    loadInvoicesAndMaintenance(
+                            buildingId,
                             filterMode,
                             selectedMonth,
                             selectedQuarter,
                             selectedYear,
                             totalRooms,
                             occupiedRooms,
-                            new double[13],
-                            new double[13],
-                            new double[13],
-                            0,
-                            0.0,
-                            0.0,
-                            0.0,
-                            0,
-                            0.0
+                            listener
                     );
-                    listener.onSuccess(summary);
+                })
+                .addOnFailureListener(listener::onFailure);
+    }
+    // [CẬP NHẬT MỚI] Truy vấn invoices và maintenance để tính thực thu, công nợ, cơ cấu nguồn thu, kỳ trước và bảo trì
+    private void loadInvoicesAndMaintenance(String buildingId,
+                                            int filterMode,
+                                            int selectedMonth,
+                                            int selectedQuarter,
+                                            int selectedYear,
+                                            int totalRooms,
+                                            int occupiedRooms,
+                                            @NonNull OnStatisticsLoadedListener listener) {
+        db.collection(FirestoreCollections.INVOICES)
+                .whereEqualTo("buildingId", buildingId)
+                .get()
+                .addOnSuccessListener(invoiceSnap -> {
+                    double[] paidByMonth = new double[13];
+                    double[] debtByMonth = new double[13];
+                    double[] maintByMonth = new double[13];
+
+                    int unpaidCount = 0;
+                    double roomIncome = 0.0;
+                    double utilityIncome = 0.0;
+                    double serviceIncome = 0.0;
+                    double previousPeriodRevenue = 0.0;
+
+                    int startMonth;
+                    int endMonth;
+                    if (filterMode == 1) {
+                        startMonth = selectedMonth;
+                        endMonth = selectedMonth;
+                    } else if (filterMode == 2) {
+                        startMonth = (selectedQuarter - 1) * 3 + 1;
+                        endMonth = startMonth + 2;
+                    } else {
+                        startMonth = 1;
+                        endMonth = 12;
+                    }
+
+                    for (QueryDocumentSnapshot doc : invoiceSnap) {
+                        Invoice inv = doc.toObject(Invoice.class);
+                        if (inv == null) continue;
+
+                        int m = inv.month;
+                        int y = inv.year;
+                        boolean isPaid = "PAID".equalsIgnoreCase(inv.status);
+
+                        if (y == selectedYear && m >= 1 && m <= 12) {
+                            if (isPaid) {
+                                paidByMonth[m] += inv.totalAmount;
+                            } else {
+                                debtByMonth[m] += inv.totalAmount;
+                            }
+
+                            if (m >= startMonth && m <= endMonth) {
+                                if (!isPaid) {
+                                    unpaidCount++;
+                                }
+                                if (isPaid) {
+                                    roomIncome += inv.roomAmount;
+                                    utilityIncome += (inv.electricAmount + inv.waterAmount);
+                                    serviceIncome += inv.serviceFee;
+                                }
+                            }
+                        }
+
+                        if (isPreviousPeriodInvoice(filterMode, selectedMonth, selectedQuarter, selectedYear, m, y) && isPaid) {
+                            previousPeriodRevenue += inv.totalAmount;
+                        }
+                    }
+
+                    final double finalRoomIncome = roomIncome;
+                    final double finalUtilityIncome = utilityIncome;
+                    final double finalServiceIncome = serviceIncome;
+                    final int finalUnpaidCount = unpaidCount;
+                    final double finalPrevRevenue = previousPeriodRevenue;
+
+                    db.collection(FirestoreCollections.MAINTENANCE)
+                            .whereEqualTo("buildingId", buildingId)
+                            .get()
+                            .addOnSuccessListener(maintSnap -> {
+                                int maintenanceCount = 0;
+                                Calendar cal = Calendar.getInstance();
+
+                                for (QueryDocumentSnapshot doc : maintSnap) {
+                                    Maintenance item = doc.toObject(Maintenance.class);
+                                    if (item == null || item.createdAt == null) continue;
+
+                                    cal.setTime(item.createdAt.toDate());
+                                    int m = cal.get(Calendar.MONTH) + 1;
+                                    int y = cal.get(Calendar.YEAR);
+
+                                    if (y == selectedYear && m >= 1 && m <= 12) {
+                                        maintByMonth[m] += item.repairCost;
+                                        if (m >= startMonth && m <= endMonth) {
+                                            maintenanceCount++;
+                                        }
+                                    }
+                                }
+
+                                StatisticsSummary summary = buildPeriodSummary(
+                                        filterMode,
+                                        selectedMonth,
+                                        selectedQuarter,
+                                        selectedYear,
+                                        totalRooms,
+                                        occupiedRooms,
+                                        paidByMonth,
+                                        debtByMonth,
+                                        maintByMonth,
+                                        finalUnpaidCount,
+                                        finalRoomIncome,
+                                        finalUtilityIncome,
+                                        finalServiceIncome,
+                                        maintenanceCount,
+                                        finalPrevRevenue
+                                );
+                                listener.onSuccess(summary);
+                            })
+                            .addOnFailureListener(listener::onFailure);
                 })
                 .addOnFailureListener(listener::onFailure);
     }
 
+    // [CẬP NHẬT MỚI] Xác định hóa đơn thuộc kỳ trước để tính % tăng trưởng
+    private boolean isPreviousPeriodInvoice(int filterMode,
+                                            int selectedMonth,
+                                            int selectedQuarter,
+                                            int selectedYear,
+                                            int invMonth,
+                                            int invYear) {
+        if (filterMode == 1) {
+            int prevMonth = selectedMonth == 1 ? 12 : selectedMonth - 1;
+            int prevYear = selectedMonth == 1 ? selectedYear - 1 : selectedYear;
+            return invMonth == prevMonth && invYear == prevYear;
+        } else if (filterMode == 2) {
+            int prevQuarter = selectedQuarter == 1 ? 4 : selectedQuarter - 1;
+            int prevYear = selectedQuarter == 1 ? selectedYear - 1 : selectedYear;
+            int qStart = (prevQuarter - 1) * 3 + 1;
+            int qEnd = qStart + 2;
+            return invYear == prevYear && invMonth >= qStart && invMonth <= qEnd;
+        } else {
+            return invYear == (selectedYear - 1);
+        }
+    }
     private StatisticsSummary buildPeriodSummary(int filterMode,
                                                  int selectedMonth,
                                                  int selectedQuarter,

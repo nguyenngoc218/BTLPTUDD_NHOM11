@@ -1,5 +1,7 @@
 package com.example.btlptudd_nhm11.ui.room;
 
+import android.content.Intent;
+import android.content.IntentSender;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -24,7 +26,11 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.btlptudd_nhm11.InvoiceMainActivity;
 import com.example.btlptudd_nhm11.MainActivity;
+import com.example.btlptudd_nhm11.RoomTenantDetailActivity;
+import com.example.btlptudd_nhm11.core.firebase.SettingsRepository;
+import com.example.btlptudd_nhm11.core.models.PriceConfig;
 import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceHistoryFragment;
 import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceReportFragment;
 import com.example.btlptudd_nhm11.R;
@@ -35,6 +41,7 @@ import com.example.btlptudd_nhm11.core.utils.FormatUtils;
 import com.example.btlptudd_nhm11.core.utils.IntentsKey;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
+import com.example.btlptudd_nhm11.ui.tenants.RentalHistoryActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
@@ -75,6 +82,7 @@ public class RoomFragment extends Fragment {
     private int selectedFloorFilter = 0; // lọc phòng theo tầng => mặc đinh nếu là tất cả = 0;
     private  int cloneCount = 1;  // số lượng p cho nhân bản
     private Room edidtingRoom =null; // nul => thêm ms, k thì là sửa
+    private SettingsRepository settingsRepository;
     private final List<Room> allRooms = new ArrayList<>();   // ds p gốc
     // tạo dtg roomfrag và gắn dlieu vào bundle
     public static RoomFragment newInstance(String buildingId,String buildingName, int totalFloors){
@@ -129,6 +137,13 @@ public class RoomFragment extends Fragment {
         super.onDestroyView();
         DialogUtils.dismissLoadingDialog();  // đóng loading dialog nếu view bị hủy
     }
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!ValidationUtils.isEmpty(buildingId) && roomRepository != null) {
+            loadRooms();
+        }
+    }
     private void initViews(View view) {
         scrollView = view.findViewById(R.id.scroll_rooms);
         btBack = view.findViewById(R.id.bt_back_buildings);
@@ -165,6 +180,7 @@ public class RoomFragment extends Fragment {
         btCancelForm = view.findViewById(R.id.bt_cancel_room_form);
         tvBuildingTitle.setText(!ValidationUtils.isEmpty(buildingName) ? buildingName: "Quản lý phòng trọ");
         roomRepository = new RoomRepository();
+        settingsRepository = new SettingsRepository(requireContext());
     }
     private void setupRoleUI() {
         if (isAdmin){
@@ -199,7 +215,7 @@ public class RoomFragment extends Fragment {
         });
     }
     private void setupRecyclerView() {
-        // layout dạng lướt 2 cột (1x2)
+        // layout dạng lưới 2 cột (1x2)
         rvRooms.setLayoutManager(new GridLayoutManager(requireContext(),2));
         // ktao roomadap và xử lý thao tác trong các item
         roomAdapter = new RoomAdapter(requireContext(), new RoomAdapter.OnRoomActionListener() {
@@ -210,28 +226,43 @@ public class RoomFragment extends Fragment {
                 boolean isAddMode = !isOccupied;
 
                 // cbi dlieu snag man khách thuê (chi tiet phòng)
-                Bundle args = new Bundle();
-                args.putString(IntentsKey.EXTRA_BUILDING_ID,buildingId);
-                args.putString(IntentsKey.EXTRA_ROOM_ID, room.roomId);
-                args.putString(IntentsKey.EXTRA_ROOM_NAME,room.roomName);
-                args.putDouble(IntentsKey.EXTRA_ROOM_PRICE, room.roomPrice);
-                args.putDouble(IntentsKey.EXTRA_DEPOSIT_AMOUNT, room.deposit);
-                args.putBoolean(IntentsKey.EXTRA_IS_ADD_TENANT_MODE, isAddMode);
-
-                String action = isAddMode ? "Thêm khách thuê" : "Cập nhật khách thuê";
-                Toast.makeText(requireContext(),action+"-"+room.roomName,Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(requireContext(), RoomTenantDetailActivity.class);
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_ID,buildingId);
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_NAME, buildingName);
+                intent.putExtra(IntentsKey.EXTRA_ROOM_ID, room.roomId);
+                intent.putExtra(IntentsKey.EXTRA_ROOM_NAME,room.roomName);
+                intent.putExtra(IntentsKey.EXTRA_ROOM_PRICE, room.roomPrice);
+                intent.putExtra(IntentsKey.EXTRA_DEPOSIT_AMOUNT, room.deposit);
+                intent.putExtra(IntentsKey.EXTRA_ROOM_STATUS, room.status);
+                if(!ValidationUtils.isEmpty(room.currentContractId)) {
+                    intent.putExtra(IntentsKey.EXTRA_CONTRACT_ID,room.currentContractId);
+                }
+                intent.putExtra(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
+                intent.putExtra(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
+                intent.putExtra(IntentsKey.EXTRA_IS_ADD_TENANT_MODE, isAddMode);
+                startActivity(intent);
             }
 
             @Override
             public void onViewRoom(Room room) {
                 // cbi cho màn chi tiết
-                Bundle args = new Bundle();
-                args.putString(IntentsKey.EXTRA_BUILDING_ID,buildingId);
-                args.putString(IntentsKey.EXTRA_ROOM_ID, room.roomId);
-                args.putString(IntentsKey.EXTRA_ROOM_NAME, room.roomName);
-                Toast.makeText(requireContext(), room.roomName + " • " + FormatUtils.formatCurrency(room.roomPrice) + "/tháng",Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(requireContext(), RoomTenantDetailActivity.class);
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_ID,buildingId);
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_NAME,buildingName);
+                intent.putExtra(IntentsKey.EXTRA_ROOM_ID, room.roomId);
+                intent.putExtra(IntentsKey.EXTRA_ROOM_NAME, room.roomName);
+                intent.putExtra(IntentsKey.EXTRA_FLOOR_NUMBER,room.floor);
+                intent.putExtra(IntentsKey.EXTRA_ROOM_PRICE,room.roomPrice);
+                intent.putExtra(IntentsKey.EXTRA_DEPOSIT_AMOUNT,room.deposit);
+                intent.putExtra(IntentsKey.EXTRA_ROOM_STATUS,room.status);
+                if(!ValidationUtils.isEmpty(room.currentContractId)){
+                    intent.putExtra(IntentsKey.EXTRA_CONTRACT_ID,room.currentContractId);
+                }
+                intent.putExtra(IntentsKey.EXTRA_IS_ADMIN,isAdmin);
+                intent.putExtra(IntentsKey.EXTRA_USER_ROLE,isAdmin ? "ADMIN" : "EMP");
+                intent.putExtra(IntentsKey.EXTRA_IS_ADD_TENANT_MODE,false);
+                startActivity(intent);
             }
-
             @Override
             public void onEditRoom(Room room) {
                 openFormEdit(room);
@@ -280,18 +311,27 @@ public class RoomFragment extends Fragment {
             }
         });
         btRentalHistory.setOnClickListener(v -> {
-            if (!isAdmin) return;
             highlightBottomTab(R.id.nav_invoices);
-            requireActivity().getSupportFragmentManager()
-                    .beginTransaction()
-                    .replace(R.id.nav_host_fragment, MaintenanceHistoryFragment.newInstance(buildingId,buildingName))
-                    .addToBackStack("maintenance_history")
-                    .commit();
+            Intent intent = new Intent(requireContext(), RentalHistoryActivity.class);
+            if(!ValidationUtils.isEmpty(buildingId)){
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_ID,buildingId);
+            }
+            if(!ValidationUtils.isEmpty(buildingName)){
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_NAME,buildingName);
+            }
+            intent.putExtra(IntentsKey.EXTRA_IS_ADMIN,isAdmin);
+            startActivity(intent);
         });
-        // tạm thời
+        // snag hóa đơn
         btGhiDienNuoc.setOnClickListener(v ->{
             highlightBottomTab(R.id.nav_invoices);
-            Toast.makeText(requireContext(), "Tính năng ghi chỉ số điện nước đang được cập nhật", Toast.LENGTH_SHORT).show();
+            Intent intent = new Intent(requireContext(), InvoiceMainActivity.class);
+            intent.putExtra(IntentsKey.EXTRA_IS_ADMIN,isAdmin);
+            intent.putExtra(IntentsKey.EXTRA_USER_ROLE,isAdmin ? "ADMIN" : "EMP");
+            if(!ValidationUtils.isEmpty(buildingId)){
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_ID,buildingId);
+            }
+            startActivity(intent);
         });
 
         btBaoSuCo.setOnClickListener(v -> {
@@ -385,6 +425,28 @@ public class RoomFragment extends Fragment {
         layoutCloneRoom.setVisibility(View.VISIBLE);
         cardRoomForm.setVisibility(View.VISIBLE);
         scrollToForm();
+        fillfromPriceConfig(); // gọi hàm cập nhật các trg nếu có set giá
+    }
+    // cập nhật các trường được set giá ở setting
+    private void fillfromPriceConfig(){
+        if(ValidationUtils.isEmpty(buildingId) || settingsRepository==null) return;
+        settingsRepository.getPriceConfig(buildingId, new SettingsRepository.GetPriceConfigCallback() {
+            @Override
+            public void onSuccess(PriceConfig config) {
+                if(!isAdded() || config==null || edidtingRoom!=null) return;
+                if(config.defaultRoomPrice>0 && edtRoomPrice.getText().toString().trim().isEmpty()){
+                    edtRoomPrice.setText(String.valueOf((long) config.defaultRoomPrice));
+                }
+                if(config.defaultDeposit > 0 && edtRoomDeposit.getText().toString().trim().isEmpty()){
+                    edtRoomDeposit.setText(String.valueOf((long) config.defaultDeposit));
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+// Không có cấu hình hoặc gặp lỗi tải thì giữ trống để người dùng tự nhập
+            }
+        });
     }
     // chỉnh sửa
     private void openFormEdit(Room room){

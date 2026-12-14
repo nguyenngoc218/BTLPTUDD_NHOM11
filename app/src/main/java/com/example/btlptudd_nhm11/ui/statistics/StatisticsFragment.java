@@ -105,7 +105,7 @@ public class StatisticsFragment extends Fragment {
         Calendar now = Calendar.getInstance();
         currentMonth=now.get(Calendar.MONTH)+1;
         // quý
-        currentQuarter = ((selectedMonth-1)/3)+1;
+        currentQuarter = ((currentMonth-1)/3)+1;
         currentYear=now.get(Calendar.YEAR);
         selectedMonth = currentMonth;
         selectedYear = currentYear;
@@ -144,6 +144,14 @@ public class StatisticsFragment extends Fragment {
     private boolean isAdmin(){
         String role = sessionManager.getCurrentUserRole();
         return role != null && ("ADMIN".equalsIgnoreCase(role));
+    }
+    // Thêm mới để làm mới dữ liệu khi quay lại màn Thống kê sau khi thay đổi hóa đơn, phòng hoặc sự cố bảo trì.
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (statisticsRepository != null && (isAllBuildingsSelected || !ValidationUtils.isEmpty(buildingId))) {
+            loadStatistics();
+        }
     }
     private void initViews(View view) {
         btnSelectBuilding = view.findViewById(R.id.btnSelectBuilding);
@@ -347,7 +355,7 @@ public class StatisticsFragment extends Fragment {
 
     private void loadBuildingsList() {
         String uid = sessionManager.getCurrentUserId();
-        statisticsRepository.getBuildings(true, uid, new StatisticsRepository.OnBuildingsLoadedListener() {
+        statisticsRepository.getBuildings(isAdmin(), uid, new StatisticsRepository.OnBuildingsLoadedListener() {
             @Override
             public void onSuccess(List<Building> buildings) {
                 if(!isAdded()){
@@ -535,9 +543,13 @@ public class StatisticsFragment extends Fragment {
                 barItems.add(new RevenueBarChartView.BarItem(mp.label,mp.paidRevenue,isCurrent));
             }
         }
-        revenueBarChartView.setData(barItems); // truyền ds các cột vừa dựng vào trong biểu đồ, setData sẽ tìm gtln và gọi invalidate() để vẽ lên màn
+        if(revenueBarChartView != null){
+            revenueBarChartView.setData(barItems); // truyền ds các cột vừa dựng vào trong biểu đồ, setData sẽ tìm gtln và gọi invalidate() để vẽ lên màn
+        }
         // đổ slieu vào biểu đồ donut
-        incomeDonutChartView.setIncomeBreakdown(summary.roomIncome, summary.utilityIncome, summary.serviceIncome,summary.maintenanceCost);
+        if (incomeDonutChartView != null){
+            incomeDonutChartView.setIncomeBreakdown(summary.roomIncome, summary.utilityIncome, summary.serviceIncome,summary.maintenanceCost);
+        }
         // tính tỷ lệ % của từng khoản
         double totalIncome = summary.roomIncome + summary.serviceIncome + summary.utilityIncome;
         int roomPct = totalIncome>0 ? (int) Math.round(summary.roomIncome*100.0/totalIncome):0;
