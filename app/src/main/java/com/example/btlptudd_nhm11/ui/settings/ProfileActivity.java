@@ -32,6 +32,7 @@ import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.UserInfo;
 
 import java.io.File;
 import java.util.HashMap;
@@ -232,6 +233,20 @@ public class ProfileActivity extends AppCompatActivity {
                                     .into(ivAvatar);
                         } else {
                             currentAvatarUrl = "";
+                        }
+                        
+                        boolean isGoogleOnly = true;
+                        FirebaseUser user = mAuth.getCurrentUser();
+                        if (user != null) {
+                            for (UserInfo info : user.getProviderData()) {
+                                if ("password".equals(info.getProviderId())) {
+                                    isGoogleOnly = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if (isGoogleOnly) {
+                            cvChangePassword.setVisibility(View.GONE);
                         }
                     }
                 })

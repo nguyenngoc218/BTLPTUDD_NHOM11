@@ -17,9 +17,25 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.Timestamp;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
+
 import com.example.btlptudd_nhm11.MainActivity;
 import com.example.btlptudd_nhm11.R;
+import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
 import com.example.btlptudd_nhm11.core.firebase.AuthRepository;
+import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
+import com.example.btlptudd_nhm11.core.models.User;
+import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 
@@ -38,6 +54,8 @@ public class LoginActivity extends AppCompatActivity {
     private AuthRepository authRepository;
     private SessionManager sessionManager;
     private ProgressDialog progressDialog;
+
+    private GoogleSignInClient googleSignInClient;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,6 +96,12 @@ public class LoginActivity extends AppCompatActivity {
         progressDialog.setMessage("Đang đăng nhập...");
         progressDialog.setCancelable(false);
         
+        GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(getString(R.string.default_web_client_id))
+                .requestEmail()
+                .build();
+        googleSignInClient = GoogleSignIn.getClient(this, gso);
+
         // Mặc định chọn Admin
         setAdminRoleUI();
     }
@@ -122,6 +146,15 @@ public class LoginActivity extends AppCompatActivity {
         if (llRegisterLink != null) {
             llRegisterLink.setOnClickListener(v -> {
                 startActivity(new Intent(LoginActivity.this, RegisterActivity.class));
+            });
+        }
+
+        if (cvGoogleLogin != null) {
+            cvGoogleLogin.setOnClickListener(v -> {
+                googleSignInClient.signOut().addOnCompleteListener(this, task -> {
+                    Intent signInIntent = googleSignInClient.getSignInIntent();
+                    googleSignInLauncher.launch(signInIntent);
+                });
             });
         }
 
@@ -199,6 +232,96 @@ public class LoginActivity extends AppCompatActivity {
         llDividerOr.setVisibility(View.GONE);
         cvGoogleLogin.setVisibility(View.GONE);
         llRegisterLink.setVisibility(View.GONE);
+    }
+
+    private final ActivityResultLauncher<Intent> googleSignInLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(result.getData());
+                    try {
+                        GoogleSignInAccount account = task.getResult(ApiException.class);
+                        if (account != null) {
+                            firebaseAuthWithGoogle(account.getIdToken());
+                        }
+                    } catch (ApiException e) {
+                        Toast.makeText(this, "Đăng nhập Google thất bại: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }
+    );
+
+    private void firebaseAuthWithGoogle(String idToken) {
+        DialogUtils.showLoadingDialog(this, "Đang đăng nhập bằng Google...");
+        AuthCredential credential = GoogleAuthProvider.getCredential(idToken, null);
+        FirebaseAuth.getInstance().signInWithCredential(credential)
+                .addOnSuccessListener(authResult -> {
+                    FirebaseUser user = authResult.getUser();
+                    if (user != null) {
+                        String uid = user.getUid();
+                        FirebaseHelper.getFirestore().collection(FirestoreCollections.USERS).document(uid)
+                                .get()
+                                .addOnSuccessListener(documentSnapshot -> {
+                                    if (documentSnapshot.exists()) {
+                                        User existingUser = documentSnapshot.toObject(User.class);
+                                        if (existingUser != null) {
+                                            if (!existingUser.isActive) { // assuming isActive == !LOCKED
+                                                DialogUtils.dismissLoadingDialog();
+                                                FirebaseAuth.getInstance().signOut();
+                                                googleSignInClient.signOut();
+                                                Toast.makeText(LoginActivity.this, "Tài khoản của bạn đã bị khóa!", Toast.LENGTH_SHORT).show();
+                                                return;
+                                            }
+                                            if (!"ADMIN".equals(existingUser.role)) {
+                                                DialogUtils.dismissLoadingDialog();
+                                                FirebaseAuth.getInstance().signOut();
+                                                googleSignInClient.signOut();
+                                                Toast.makeText(LoginActivity.this, "Tài khoản không thuộc vai trò Chủ trọ!", Toast.LENGTH_SHORT).show();
+                                                return;
+                                            }
+                                            // Valid user
+                                            sessionManager.saveSession(uid, existingUser.fullName, existingUser.role);
+                                            DialogUtils.dismissLoadingDialog();
+                                            goToMainActivity();
+                                        }
+                                    } else {
+                                        // Create new user for first time Google login
+                                        User newUser = new User();
+                                        newUser.userId = uid;
+                                        newUser.fullName = user.getDisplayName() != null ? user.getDisplayName().trim() : "Chủ Trọ";
+                                        newUser.email = user.getEmail() != null ? user.getEmail().toLowerCase() : "";
+                                        newUser.phone = "";
+                                        newUser.role = "ADMIN";
+                                        newUser.isActive = true;
+                                        newUser.createdAt = Timestamp.now();
+                                        
+                                        FirebaseHelper.getFirestore().collection(FirestoreCollections.USERS).document(uid)
+                                                .set(newUser)
+                                                .addOnSuccessListener(aVoid -> {
+                                                    sessionManager.saveSession(uid, newUser.fullName, newUser.role);
+                                                    DialogUtils.dismissLoadingDialog();
+                                                    goToMainActivity();
+                                                })
+                                                .addOnFailureListener(e -> {
+                                                    DialogUtils.dismissLoadingDialog();
+                                                    FirebaseAuth.getInstance().signOut();
+                                                    googleSignInClient.signOut();
+                                                    Toast.makeText(LoginActivity.this, "Lỗi tạo tài khoản: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                                                });
+                                    }
+                                })
+                                .addOnFailureListener(e -> {
+                                    DialogUtils.dismissLoadingDialog();
+                                    FirebaseAuth.getInstance().signOut();
+                                    googleSignInClient.signOut();
+                                    Toast.makeText(LoginActivity.this, "Lỗi kiểm tra dữ liệu: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                                });
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    DialogUtils.dismissLoadingDialog();
+                    Toast.makeText(LoginActivity.this, "Xác thực Firebase thất bại: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
     }
 
     private void handleLogin() {
