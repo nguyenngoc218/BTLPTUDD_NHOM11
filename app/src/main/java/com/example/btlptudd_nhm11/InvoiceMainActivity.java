@@ -1,0 +1,1522 @@
+package com.example.btlptudd_nhm11;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
+import com.example.btlptudd_nhm11.core.firebase.BillingFirestoreRepository;
+import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
+import com.example.btlptudd_nhm11.core.models.Building;
+import com.example.btlptudd_nhm11.core.models.Invoice;
+import com.example.btlptudd_nhm11.core.models.Maintenance;
+import com.example.btlptudd_nhm11.core.models.Payment;
+import com.example.btlptudd_nhm11.core.models.Room;
+import com.example.btlptudd_nhm11.core.models.UtilityReading;
+import com.example.btlptudd_nhm11.core.utils.IntentsKey;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.Chip;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.text.NumberFormat;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+public class InvoiceMainActivity extends AppCompatActivity {
+
+    public static final String EXTRA_ROLE = "extra_role";
+    public static final String ROLE_ADMIN = "ADMIN";
+    public static final String ROLE_STAFF = "STAFF";
+
+    private String currentRole = ROLE_ADMIN;
+    @Nullable
+    private String selectedBuildingId = null; // null = tất cả tòa
+
+    private boolean filterUnpaid = false;
+    private boolean filterPaid = false;
+
+    // Header & Dashboard Banner
+    private FrameLayout headerCommonContainer;
+    private TextView tvShortcutPaymentHistoryTop;
+    private MaterialButton btnSelectBuildingCycle;
+    private TextView tvDashboardTitle;
+    private TextView tvDashboardSubtitle;
+
+    // KPI Admin & Staff
+    private LinearLayout layoutKpiAdminOverview;
+    private TextView tvKpiExpectedAmount;
+    private TextView tvKpiRecordedRooms;
+    private TextView tvKpiPendingIssues;
+
+    private LinearLayout layoutKpiStaffOperations;
+    private TextView tvStatUncollectedAmount;
+    private TextView tvStatUncollectedSub;
+    private TextView tvStatCollectedAmount;
+    private TextView tvStatCollectedSub;
+    private TextView tvStatUnrecordedRooms;
+    private TextView tvStatUnrecordedSub;
+
+    // Meter Section
+    private LinearLayout layoutMeterSection;
+    private TextView tvPendingMeterBadge;
+    private RecyclerView rvPendingMeterRooms;
+
+    // Invoice Section & Filters
+    private LinearLayout layoutInvoiceListSection;
+    private TextView tvSectionInvoiceTitle;
+    private TextView tvRecordedBadge;
+    private Chip chipFilterCycle;
+    private Chip chipFilterBuilding;
+    private Chip chipFilterUnpaid;
+    private Chip chipFilterPaid;
+    private RecyclerView rvInvoices;
+    private MaterialCardView cardPreviewUnpaidRoom;
+    private MaterialButton btnPreviewConfirmPayment;
+
+    // Collection, Debt & Payment History
+    private LinearLayout layoutCollectionDebt;
+    private TextView tvCollectionRate;
+    private MaterialCardView cardCollectedActual;
+    private TextView tvCollectedAmount;
+    private TextView tvCollectedNote;
+    private MaterialCardView cardOutstandingDebt;
+    private TextView tvDebtAmount;
+    private TextView tvDebtNote;
+    private LinearLayout btnOpenPaymentHistory;
+    private RecyclerView rvRecentPayments;
+
+    // Maintenance Section
+    private LinearLayout layoutMaintenanceSection;
+    private TextView tvMaintenanceCountBadge;
+    private MaterialButton btnAddMaintenanceSv3;
+    private LinearLayout btnOpenMaintenanceHistory;
+    private TextView tvMaintenanceTotalAmount;
+    @Nullable
+    private TextView tvMaintenanceExpenseCount;
+    private RecyclerView rvMaintenanceExpenses;
+
+    // Bottom Navigation
+    private BottomNavigationView bottomNavInvoice;
+
+    // Launchers
+    private ActivityResultLauncher<Intent> meterBillingLauncher;
+
+    // Firebase & Repository
+    private final FirebaseFirestore db = FirebaseHelper.getFirestore();
+    private final BillingFirestoreRepository billingRepo = new BillingFirestoreRepository();
+
+    // Dữ liệu nguồn đồng bộ trực tiếp từ Firestore
+    private final List<Building> allBuildings = new ArrayList<>();
+    private final List<Room> allRooms = new ArrayList<>();
+    private final List<UtilityReading> allReadings = new ArrayList<>();
+    private final List<Invoice> allInvoices = new ArrayList<>();
+    private final List<Payment> allPayments = new ArrayList<>();
+    private final List<Maintenance> allMaintenances = new ArrayList<>();
+
+    private final Map<String, Building> buildingMap = new HashMap<>();
+    private final Map<String, Room> roomMap = new HashMap<>();
+    private final Map<String, UtilityReading> readingByRoomMap = new HashMap<>();
+
+    private final InvoiceDataHelper dataHelper = new InvoiceDataHelper();
+
+    // Adapters
+    private PendingMeterAdapter meterAdapter;
+    private InvoiceRoomAdapter invoiceAdapter;
+    private RecentPaymentAdapter recentPaymentAdapter;
+    private MaintenanceExpenseAdapter maintenanceAdapter;
+
+    private final NumberFormat currencyFormat = NumberFormat.getInstance(Locale.GERMANY);
+    private final SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_invoice_main);
+
+        if (getIntent() != null) {
+            if (getIntent().hasExtra(IntentsKey.EXTRA_IS_ADMIN)) {
+                boolean adminFlag = getIntent().getBooleanExtra(IntentsKey.EXTRA_IS_ADMIN, true);
+                currentRole = adminFlag ? ROLE_ADMIN : ROLE_STAFF;
+            } else if (getIntent().hasExtra(IntentsKey.EXTRA_USER_ROLE)) {
+                String roleKeyExtra = getIntent().getStringExtra(IntentsKey.EXTRA_USER_ROLE);
+                if ("EMP".equalsIgnoreCase(roleKeyExtra) || ROLE_STAFF.equalsIgnoreCase(roleKeyExtra)) {
+                    currentRole = ROLE_STAFF;
+                } else if (ROLE_ADMIN.equalsIgnoreCase(roleKeyExtra)) {
+                    currentRole = ROLE_ADMIN;
+                }
+            } else if (getIntent().hasExtra(EXTRA_ROLE)) {
+                String roleExtra = getIntent().getStringExtra(EXTRA_ROLE);
+                if (ROLE_STAFF.equalsIgnoreCase(roleExtra) || "EMP".equalsIgnoreCase(roleExtra)) {
+                    currentRole = ROLE_STAFF;
+                }
+            }
+        }
+
+        registerLaunchers();
+        initViews();
+        setupRecyclerViews();
+        setupListeners();
+        applyRoleVisibility();
+        resetFiltersToDefault();
+        loadDataFromFirestore();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        dataHelper.syncAllFromFirestore();
+    }
+
+    private void registerLaunchers() {
+        meterBillingLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK) {
+                        dataHelper.syncAllFromFirestore();
+                        Toast.makeText(this, "Đã cập nhật dữ liệu từ hệ thống", Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
+    }
+
+    private void resetFiltersToDefault() {
+        selectedBuildingId = null;
+        filterUnpaid = false;
+        filterPaid = false;
+        if (chipFilterUnpaid != null) {
+            chipFilterUnpaid.setChecked(false);
+        }
+        if (chipFilterPaid != null) {
+            chipFilterPaid.setChecked(false);
+        }
+    }
+
+    private void loadDataFromFirestore() {
+        refreshAllSections();
+        dataHelper.syncAllFromFirestore();
+    }
+
+    private void confirmInvoicePayment(Invoice invoice, String paymentMethod, String note, String roomLabel) {
+        if (invoice == null) return;
+        dataHelper.recordPaymentToFirestore(invoice, paymentMethod, note, roomLabel);
+    }
+
+    private void deleteMaintenanceItem(Maintenance item) {
+        if (item == null) return;
+        dataHelper.deleteMaintenanceFromFirestore(item);
+    }
+
+    private class InvoiceDataHelper {
+        void syncAllFromFirestore() {
+            db.collection(FirestoreCollections.BUILDINGS)
+                    .get()
+                    .addOnSuccessListener(query -> {
+                        allBuildings.clear();
+                        buildingMap.clear();
+                        for (DocumentSnapshot doc : query.getDocuments()) {
+                            Building b = doc.toObject(Building.class);
+                            if (b == null) continue;
+                            if (TextUtils.isEmpty(b.buildingId)) {
+                                b.buildingId = doc.getId();
+                            }
+                            allBuildings.add(b);
+                            buildingMap.put(b.buildingId.trim(), b);
+                        }
+                        if (!TextUtils.isEmpty(selectedBuildingId) && !buildingMap.containsKey(selectedBuildingId.trim())) {
+                            selectedBuildingId = null;
+                        }
+                        refreshAllSections();
+                    });
+
+            db.collection(FirestoreCollections.ROOMS)
+                    .get()
+                    .addOnSuccessListener(query -> {
+                        allRooms.clear();
+                        roomMap.clear();
+                        for (DocumentSnapshot doc : query.getDocuments()) {
+                            Room r = doc.toObject(Room.class);
+                            if (r == null) continue;
+                            if (TextUtils.isEmpty(r.roomId)) {
+                                r.roomId = doc.getId();
+                            }
+                            allRooms.add(r);
+                            roomMap.put(r.roomId.trim(), r);
+                        }
+                        refreshAllSections();
+                    });
+
+            db.collection(FirestoreCollections.UTILITY_READINGS)
+                    .get()
+                    .addOnSuccessListener(query -> {
+                        allReadings.clear();
+                        for (DocumentSnapshot doc : query.getDocuments()) {
+                            UtilityReading ur = doc.toObject(UtilityReading.class);
+                            if (ur == null) continue;
+                            if (TextUtils.isEmpty(ur.readingId)) {
+                                ur.readingId = doc.getId();
+                            }
+                            allReadings.add(ur);
+                        }
+                        refreshAllSections();
+                    });
+
+            db.collection(FirestoreCollections.INVOICES)
+                    .get()
+                    .addOnSuccessListener(query -> {
+                        allInvoices.clear();
+                        for (DocumentSnapshot doc : query.getDocuments()) {
+                            Invoice inv = doc.toObject(Invoice.class);
+                            if (inv == null) continue;
+                            if (TextUtils.isEmpty(inv.invoiceId)) {
+                                inv.invoiceId = doc.getId();
+                            }
+                            allInvoices.add(inv);
+                        }
+                        refreshAllSections();
+                    });
+
+            db.collection(FirestoreCollections.PAYMENTS)
+                    .get()
+                    .addOnSuccessListener(query -> {
+                        allPayments.clear();
+                        for (DocumentSnapshot doc : query.getDocuments()) {
+                            Payment p = doc.toObject(Payment.class);
+                            if (p == null) continue;
+                            if (TextUtils.isEmpty(p.paymentId)) {
+                                p.paymentId = doc.getId();
+                            }
+                            allPayments.add(p);
+                        }
+                        refreshAllSections();
+                    });
+
+            db.collection("maintenance")
+                    .get()
+                    .addOnSuccessListener(query -> {
+                        allMaintenances.clear();
+                        for (DocumentSnapshot doc : query.getDocuments()) {
+                            Maintenance m = doc.toObject(Maintenance.class);
+                            if (m == null) continue;
+                            if (TextUtils.isEmpty(m.maintenanceId)) {
+                                m.maintenanceId = doc.getId();
+                            }
+                            allMaintenances.add(m);
+                        }
+                        refreshAllSections();
+                    });
+        }
+
+        void recordPaymentToFirestore(Invoice invoice, String paymentMethod, String note, String roomLabel) {
+            String finalNote = !TextUtils.isEmpty(note) ? note.trim() : roomLabel;
+            String receivedBy = ROLE_ADMIN.equalsIgnoreCase(currentRole) ? "ADMIN" : "STAFF";
+
+            billingRepo.confirmPayment(invoice, paymentMethod, receivedBy, finalNote,
+                    new BillingFirestoreRepository.DataCallback<Payment>() {
+                        @Override
+                        public void onSuccess(Payment result) {
+                            syncAllFromFirestore();
+                        }
+
+                        @Override
+                        public void onError(@NonNull Exception e) {
+                            Toast.makeText(InvoiceMainActivity.this,
+                                    "Lỗi ghi nhận thanh toán: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        }
+                    });
+        }
+
+        void deleteMaintenanceFromFirestore(Maintenance item) {
+            if (TextUtils.isEmpty(item.maintenanceId)) {
+                syncAllFromFirestore();
+                return;
+            }
+            db.collection("maintenance")
+                    .document(item.maintenanceId)
+                    .delete()
+                    .addOnSuccessListener(unused -> syncAllFromFirestore())
+                    .addOnFailureListener(e -> Toast.makeText(InvoiceMainActivity.this,
+                            "Lỗi xóa phiếu bảo trì: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+        }
+    }
+
+    private void rebuildReadingMap() {
+        readingByRoomMap.clear();
+        for (UtilityReading ur : allReadings) {
+            if (!TextUtils.isEmpty(ur.roomId)) {
+                readingByRoomMap.put(ur.roomId.trim(), ur);
+            }
+        }
+    }
+
+    private void initViews() {
+        headerCommonContainer = findViewById(R.id.headerCommonContainer);
+        tvShortcutPaymentHistoryTop = findViewById(R.id.tvShortcutPaymentHistoryTop);
+        btnSelectBuildingCycle = findViewById(R.id.btnSelectBuildingCycle);
+        tvDashboardTitle = findViewById(R.id.tvDashboardTitle);
+        tvDashboardSubtitle = findViewById(R.id.tvDashboardSubtitle);
+
+        layoutKpiAdminOverview = findViewById(R.id.layoutKpiAdminOverview);
+        tvKpiExpectedAmount = findViewById(R.id.tvKpiExpectedAmount);
+        tvKpiRecordedRooms = findViewById(R.id.tvKpiRecordedRooms);
+        tvKpiPendingIssues = findViewById(R.id.tvKpiPendingIssues);
+
+        layoutKpiStaffOperations = findViewById(R.id.layoutKpiStaffOperations);
+        tvStatUncollectedAmount = findViewById(R.id.tvStatUncollectedAmount);
+        tvStatUncollectedSub = findViewById(R.id.tvStatUncollectedSub);
+        tvStatCollectedAmount = findViewById(R.id.tvStatCollectedAmount);
+        tvStatCollectedSub = findViewById(R.id.tvStatCollectedSub);
+        tvStatUnrecordedRooms = findViewById(R.id.tvStatUnrecordedRooms);
+        tvStatUnrecordedSub = findViewById(R.id.tvStatUnrecordedSub);
+
+        layoutMeterSection = findViewById(R.id.layoutMeterSection);
+        tvPendingMeterBadge = findViewById(R.id.tvPendingMeterBadge);
+        rvPendingMeterRooms = findViewById(R.id.rvPendingMeterRooms);
+
+        layoutInvoiceListSection = findViewById(R.id.layoutInvoiceListSection);
+        tvSectionInvoiceTitle = findViewById(R.id.tvSectionInvoiceTitle);
+        tvRecordedBadge = findViewById(R.id.tvRecordedBadge);
+        chipFilterCycle = findViewById(R.id.chipFilterCycle);
+        chipFilterBuilding = findViewById(R.id.chipFilterBuilding);
+        chipFilterUnpaid = findViewById(R.id.chipFilterUnpaid);
+        chipFilterPaid = findViewById(R.id.chipFilterPaid);
+        rvInvoices = findViewById(R.id.rvInvoices);
+        cardPreviewUnpaidRoom = findViewById(R.id.cardPreviewUnpaidRoom);
+        btnPreviewConfirmPayment = findViewById(R.id.btnPreviewConfirmPayment);
+
+        layoutCollectionDebt = findViewById(R.id.layoutCollectionDebt);
+        tvCollectionRate = findViewById(R.id.tvCollectionRate);
+        cardCollectedActual = findViewById(R.id.cardCollectedActual);
+        tvCollectedAmount = findViewById(R.id.tvCollectedAmount);
+        tvCollectedNote = findViewById(R.id.tvCollectedNote);
+        cardOutstandingDebt = findViewById(R.id.cardOutstandingDebt);
+        tvDebtAmount = findViewById(R.id.tvDebtAmount);
+        tvDebtNote = findViewById(R.id.tvDebtNote);
+        btnOpenPaymentHistory = findViewById(R.id.btnOpenPaymentHistory);
+        rvRecentPayments = findViewById(R.id.rvRecentPayments);
+
+        layoutMaintenanceSection = findViewById(R.id.layoutMaintenanceSection);
+        tvMaintenanceCountBadge = findViewById(R.id.tvMaintenanceCountBadge);
+        btnAddMaintenanceSv3 = findViewById(R.id.btnAddMaintenanceSv3);
+        btnOpenMaintenanceHistory = findViewById(R.id.btnOpenMaintenanceHistory);
+        tvMaintenanceTotalAmount = findViewById(R.id.tvMaintenanceTotalAmount);
+        tvMaintenanceExpenseCount = findViewById(R.id.tvMaintenanceExpenseCount);
+        rvMaintenanceExpenses = findViewById(R.id.rvMaintenanceExpenses);
+
+        bottomNavInvoice = findViewById(R.id.bottomNavInvoice);
+
+        if (chipFilterCycle != null) {
+            chipFilterCycle.setVisibility(View.GONE);
+        }
+    }
+
+    private void setupRecyclerViews() {
+        rvPendingMeterRooms.setLayoutManager(new LinearLayoutManager(this));
+        meterAdapter = new PendingMeterAdapter(this::openMeterBillingScreen);
+        rvPendingMeterRooms.setAdapter(meterAdapter);
+
+        rvInvoices.setLayoutManager(new LinearLayoutManager(this));
+        invoiceAdapter = new InvoiceRoomAdapter(new InvoiceRoomAdapter.OnInvoiceActionListener() {
+            @Override
+            public void onViewDetail(Invoice invoice) {
+                boolean isPaid = invoice != null && "PAID".equalsIgnoreCase(invoice.status);
+                if (isPaid) {
+                    openInvoiceDetailDialog(invoice);
+                } else {
+                    openMeterBillingScreenForInvoice(invoice);
+                }
+            }
+
+            @Override
+            public void onConfirmPayment(Invoice invoice) {
+                openConfirmPaymentDialog(invoice);
+            }
+        });
+        rvInvoices.setAdapter(invoiceAdapter);
+
+        rvRecentPayments.setLayoutManager(new LinearLayoutManager(this));
+        recentPaymentAdapter = new RecentPaymentAdapter();
+        rvRecentPayments.setAdapter(recentPaymentAdapter);
+
+        rvMaintenanceExpenses.setLayoutManager(new LinearLayoutManager(this));
+        maintenanceAdapter = new MaintenanceExpenseAdapter(new MaintenanceExpenseAdapter.OnMaintenanceActionListener() {
+            @Override
+            public void onEdit(Maintenance item) {
+                Toast.makeText(InvoiceMainActivity.this, "Sửa phiếu: " + safeText(item.title), Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onDelete(Maintenance item) {
+                deleteMaintenanceItem(item);
+                Toast.makeText(InvoiceMainActivity.this, "Đã xóa phiếu bảo trì", Toast.LENGTH_SHORT).show();
+            }
+        });
+        rvMaintenanceExpenses.setAdapter(maintenanceAdapter);
+    }
+
+    private void setupListeners() {
+        View.OnClickListener openPaymentHistoryListener = v -> scrollToPaymentHistory();
+        tvShortcutPaymentHistoryTop.setOnClickListener(openPaymentHistoryListener);
+        btnOpenPaymentHistory.setOnClickListener(openPaymentHistoryListener);
+
+        btnSelectBuildingCycle.setOnClickListener(v -> openBuildingPickerDialog());
+        chipFilterBuilding.setOnClickListener(v -> openBuildingPickerDialog());
+
+        chipFilterUnpaid.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            filterUnpaid = isChecked;
+            if (isChecked && filterPaid) {
+                filterPaid = false;
+                chipFilterPaid.setChecked(false);
+            }
+            refreshInvoicesSection();
+        });
+
+        chipFilterPaid.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            filterPaid = isChecked;
+            if (isChecked && filterUnpaid) {
+                filterUnpaid = false;
+                chipFilterUnpaid.setChecked(false);
+            }
+            refreshInvoicesSection();
+        });
+
+        btnPreviewConfirmPayment.setOnClickListener(v -> {
+            for (Invoice inv : allInvoices) {
+                if (!matchesBuilding(inv.buildingId, inv.roomId)) continue;
+                if (!"PAID".equalsIgnoreCase(inv.status)) {
+                    openConfirmPaymentDialog(inv);
+                    return;
+                }
+            }
+            Toast.makeText(this, "Không có hóa đơn chờ thanh toán", Toast.LENGTH_SHORT).show();
+        });
+
+        cardCollectedActual.setOnClickListener(v -> {
+            chipFilterPaid.setChecked(true);
+            rvInvoices.requestFocus();
+        });
+
+        cardOutstandingDebt.setOnClickListener(v -> {
+            chipFilterUnpaid.setChecked(true);
+            rvInvoices.requestFocus();
+        });
+
+        btnOpenMaintenanceHistory.setOnClickListener(v ->
+                Toast.makeText(this, "Xem lịch sử bảo trì", Toast.LENGTH_SHORT).show());
+
+        btnAddMaintenanceSv3.setOnClickListener(v ->
+                Toast.makeText(this, "Thêm phiếu bảo trì mới", Toast.LENGTH_SHORT).show());
+
+        if (bottomNavInvoice != null) {
+            bottomNavInvoice.setSelectedItemId(R.id.nav_invoices);
+
+            bottomNavInvoice.setOnItemSelectedListener(item -> {
+                int itemId = item.getItemId();
+                if (itemId == R.id.nav_invoices) {
+                    return true;
+                }
+
+                String title = item.getTitle() != null ? item.getTitle().toString().trim() : "";
+                // Khi ghép nối các nhánh khác, thay Toast bằng Intent tới Activity/Fragment tương ứng:
+                // if (itemId == R.id.nav_overview) { ... }
+                // if (itemId == R.id.nav_rooms) { ... }
+                // if (itemId == R.id.nav_statistics) { ... }
+                // if (itemId == R.id.nav_settings) { ... }
+
+                Toast.makeText(this, "Chuyển sang: " + title, Toast.LENGTH_SHORT).show();
+                return true;
+            });
+        }
+    }
+
+    private void applyRoleVisibility() {
+        boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
+        layoutKpiAdminOverview.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
+        layoutKpiStaffOperations.setVisibility(isAdmin ? View.GONE : View.VISIBLE);
+    }
+
+    private void refreshAllSections() {
+        rebuildReadingMap();
+
+        String buildingName = getSelectedBuildingName();
+
+        btnSelectBuildingCycle.setText(buildingName);
+        tvDashboardSubtitle.setText("Tổng hợp vận hành, công nợ & chi phí (" + buildingName + ")");
+        chipFilterBuilding.setText(buildingName + " ⌄");
+
+        refreshMeterSection();
+        refreshInvoicesSection();
+        refreshCollectionAndPaymentHistory();
+        refreshMaintenanceSection();
+        refreshKpiSummaries();
+    }
+
+    private void refreshMeterSection() {
+        List<Room> pendingRooms = new ArrayList<>();
+        for (Room room : allRooms) {
+            if (!matchesBuilding(room.buildingId, room.roomId)) continue;
+            UtilityReading reading = room.roomId != null ? readingByRoomMap.get(room.roomId.trim()) : null;
+            boolean isRecorded = reading != null
+                    && (reading.newElectricIndex > reading.oldElectricIndex || reading.newWaterIndex > reading.oldWaterIndex);
+            if (!isRecorded) {
+                pendingRooms.add(room);
+            }
+        }
+
+        tvPendingMeterBadge.setText(pendingRooms.size() + " phòng cần ghi");
+        meterAdapter.setData(pendingRooms, readingByRoomMap);
+    }
+
+    private void refreshInvoicesSection() {
+        List<Invoice> filtered = new ArrayList<>();
+
+        for (Invoice inv : allInvoices) {
+            if (!matchesBuilding(inv.buildingId, inv.roomId)) continue;
+
+            boolean isPaid = "PAID".equalsIgnoreCase(inv.status);
+            if (filterUnpaid && isPaid) continue;
+            if (filterPaid && !isPaid) continue;
+
+            filtered.add(inv);
+        }
+
+        int totalRoomsInBuilding = countRoomsInSelectedBuilding();
+        int recordedOrInvoicedRooms = countRecordedOrInvoicedRooms();
+        tvRecordedBadge.setText(recordedOrInvoicedRooms + "/" + totalRoomsInBuilding + " đã chốt");
+        invoiceAdapter.setData(filtered, roomMap, readingByRoomMap, buildingMap);
+
+        cardPreviewUnpaidRoom.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void refreshCollectionAndPaymentHistory() {
+        double collected = 0;
+        double debt = 0;
+        int paidInvoices = 0;
+        int unpaidInvoices = 0;
+
+        for (Invoice inv : allInvoices) {
+            if (!matchesBuilding(inv.buildingId, inv.roomId)) continue;
+
+            if ("PAID".equalsIgnoreCase(inv.status)) {
+                collected += inv.totalAmount;
+                paidInvoices++;
+            } else {
+                debt += inv.totalAmount;
+                unpaidInvoices++;
+            }
+        }
+
+        double totalExpected = collected + debt;
+        double rate = totalExpected > 0 ? (collected * 100.0 / totalExpected) : 0.0;
+
+        tvCollectionRate.setText(String.format(Locale.getDefault(), "Tỷ lệ thu %.1f%%", rate));
+        tvCollectedAmount.setText(formatVnd(collected));
+        tvCollectedNote.setText(String.format(Locale.getDefault(), "%d hóa đơn hoàn tất (Đạt %.1f%%)", paidInvoices, rate));
+
+        tvDebtAmount.setText(formatVnd(debt));
+        tvDebtNote.setText(unpaidInvoices + " hóa đơn còn nợ");
+
+        recentPaymentAdapter.setData(allPayments);
+    }
+
+    private void refreshMaintenanceSection() {
+        List<Maintenance> items = new ArrayList<>();
+        double totalCost = 0;
+        int pendingCount = 0;
+
+        for (Maintenance m : allMaintenances) {
+            if (!matchesBuilding(m.buildingId, m.roomId)) continue;
+            items.add(m);
+            totalCost += m.repairCost;
+            if (!"COMPLETED".equalsIgnoreCase(m.status)) {
+                pendingCount++;
+            }
+        }
+
+        tvMaintenanceCountBadge.setText(pendingCount + " phiếu xử lý");
+        tvMaintenanceTotalAmount.setText(formatVnd(totalCost));
+        if (tvMaintenanceExpenseCount != null) {
+            tvMaintenanceExpenseCount.setText(items.size() + " khoản chi");
+        }
+        maintenanceAdapter.setData(items, roomMap);
+    }
+
+    private void refreshKpiSummaries() {
+        double expected = 0;
+        double collected = 0;
+        double uncollected = 0;
+        int paidCount = 0;
+        int unpaidCount = 0;
+
+        for (Invoice inv : allInvoices) {
+            if (!matchesBuilding(inv.buildingId, inv.roomId)) continue;
+            expected += inv.totalAmount;
+            if ("PAID".equalsIgnoreCase(inv.status)) {
+                collected += inv.totalAmount;
+                paidCount++;
+            } else {
+                uncollected += inv.totalAmount;
+                unpaidCount++;
+            }
+        }
+
+        int totalRooms = countRoomsInSelectedBuilding();
+        int recordedRooms = countRecordedOrInvoicedRooms();
+        int unrecordedRooms = Math.max(0, totalRooms - recordedRooms);
+
+        int openIssues = 0;
+        for (Maintenance m : allMaintenances) {
+            if (matchesBuilding(m.buildingId, m.roomId) && !"COMPLETED".equalsIgnoreCase(m.status)) {
+                openIssues++;
+            }
+        }
+
+        tvKpiExpectedAmount.setText(formatShortMillion(expected));
+        tvKpiRecordedRooms.setText(recordedRooms + " / " + totalRooms + " phòng");
+        tvKpiPendingIssues.setText(String.format(Locale.getDefault(), "%02d phiếu", openIssues));
+
+        tvStatUncollectedAmount.setText(formatShortMillion(uncollected));
+        tvStatUncollectedSub.setText(unpaidCount + " hóa đơn");
+
+        tvStatCollectedAmount.setText(formatShortMillion(collected));
+        tvStatCollectedSub.setText(paidCount + " hóa đơn");
+
+        tvStatUnrecordedRooms.setText(unrecordedRooms + " phòng");
+        tvStatUnrecordedSub.setText("Điện nước");
+    }
+
+    private int countRecordedOrInvoicedRooms() {
+        Set<String> countedRoomKeys = new HashSet<>();
+
+        for (Room room : allRooms) {
+            if (!matchesBuilding(room.buildingId, room.roomId)) continue;
+            String key = getRoomKey(room.roomId, room.roomName);
+            UtilityReading reading = room.roomId != null ? readingByRoomMap.get(room.roomId.trim()) : null;
+            boolean hasRecordedMeter = reading != null
+                    && (reading.newElectricIndex > reading.oldElectricIndex || reading.newWaterIndex > reading.oldWaterIndex);
+
+            boolean hasInvoice = false;
+            for (Invoice inv : allInvoices) {
+                if (matchesBuilding(inv.buildingId, inv.roomId) && isSameRoom(room, inv.roomId)) {
+                    hasInvoice = true;
+                    break;
+                }
+            }
+
+            if (hasRecordedMeter || hasInvoice) {
+                countedRoomKeys.add(key);
+            }
+        }
+
+        return countedRoomKeys.size();
+    }
+
+    private String getRoomKey(@Nullable String roomId, @Nullable String roomName) {
+        if (!TextUtils.isEmpty(roomId)) return roomId.trim().toLowerCase(Locale.ROOT);
+        if (!TextUtils.isEmpty(roomName)) return roomName.trim().toLowerCase(Locale.ROOT);
+        return "";
+    }
+
+    private boolean isSameRoom(Room room, @Nullable String invoiceRoomId) {
+        if (room == null || TextUtils.isEmpty(invoiceRoomId)) return false;
+        String invRoom = invoiceRoomId.trim();
+        if (!TextUtils.isEmpty(room.roomId) && room.roomId.trim().equalsIgnoreCase(invRoom)) {
+            return true;
+        }
+        return !TextUtils.isEmpty(room.roomName) && room.roomName.trim().equalsIgnoreCase(invRoom);
+    }
+
+    private void openBuildingPickerDialog() {
+        List<String> labels = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        labels.add("Tất cả tòa");
+        ids.add(null);
+
+        int checkedIndex = 0;
+        for (Building b : allBuildings) {
+            if (b != null) {
+                String name = !TextUtils.isEmpty(b.buildingName) ? b.buildingName.trim() : safeText(b.buildingId);
+                labels.add(name);
+                ids.add(b.buildingId);
+                if (selectedBuildingId != null && b.buildingId != null
+                        && selectedBuildingId.trim().equalsIgnoreCase(b.buildingId.trim())) {
+                    checkedIndex = labels.size() - 1;
+                }
+            }
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Chọn tòa nhà")
+                .setSingleChoiceItems(labels.toArray(new String[0]), checkedIndex, (dialog, which) -> {
+                    selectedBuildingId = ids.get(which);
+                    refreshAllSections();
+                    dataHelper.syncAllFromFirestore();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Đóng", null)
+                .show();
+    }
+
+    private boolean matchesBuilding(@Nullable String buildingId, @Nullable String roomId) {
+        if (TextUtils.isEmpty(selectedBuildingId)) return true;
+        String target = selectedBuildingId.trim();
+        if (!TextUtils.isEmpty(buildingId) && target.equalsIgnoreCase(buildingId.trim())) {
+            return true;
+        }
+        if (!TextUtils.isEmpty(roomId)) {
+            Room r = roomMap.get(roomId.trim());
+            if (r != null && !TextUtils.isEmpty(r.buildingId) && target.equalsIgnoreCase(r.buildingId.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int countRoomsInSelectedBuilding() {
+        int count = 0;
+        for (Room r : allRooms) {
+            if (matchesBuilding(r.buildingId, r.roomId)) count++;
+        }
+        return count;
+    }
+
+    private String getSelectedBuildingName() {
+        if (TextUtils.isEmpty(selectedBuildingId)) return "Tất cả tòa";
+        Building b = buildingMap.get(selectedBuildingId.trim());
+        if (b != null && !TextUtils.isEmpty(b.buildingName)) {
+            return b.buildingName.trim();
+        }
+        for (Building item : allBuildings) {
+            if (item.buildingId != null && selectedBuildingId.trim().equalsIgnoreCase(item.buildingId.trim())) {
+                return safeText(item.buildingName);
+            }
+        }
+        return selectedBuildingId;
+    }
+
+    private void scrollToPaymentHistory() {
+        if (layoutCollectionDebt != null) {
+            layoutCollectionDebt.post(() -> {
+                View target = rvRecentPayments != null ? rvRecentPayments : layoutCollectionDebt;
+                target.getParent().requestChildFocus(target, target);
+            });
+        }
+    }
+
+    private void openMeterBillingScreen(Room room, @Nullable UtilityReading reading) {
+        openMeterBillingScreenInternal(room, reading, null);
+    }
+
+    private void openMeterBillingScreenInternal(Room room,
+                                                @Nullable UtilityReading reading,
+                                                @Nullable String invoiceId) {
+        if (room == null) return;
+
+        int targetMonth = reading != null && reading.month > 0 ? reading.month : 6;
+        int targetYear = reading != null && reading.year > 0 ? reading.year : 2025;
+
+        boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
+        Intent intent = new Intent(this, MeterBillingActivity.class);
+        intent.putExtra(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
+        intent.putExtra(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
+        intent.putExtra(IntentsKey.EXTRA_ROOM_ID, room.roomId);
+        intent.putExtra(IntentsKey.EXTRA_ROOM_NAME, room.roomName);
+        intent.putExtra(IntentsKey.EXTRA_FLOOR_NUMBER, room.floor);
+        intent.putExtra(IntentsKey.EXTRA_BUILDING_ID, room.buildingId);
+        intent.putExtra(IntentsKey.EXTRA_ROOM_PRICE, room.roomPrice);
+        intent.putExtra(IntentsKey.EXTRA_MONTH, targetMonth);
+        intent.putExtra(IntentsKey.EXTRA_YEAR, targetYear);
+        intent.putExtra(IntentsKey.EXTRA_MONTH_YEAR,
+                String.format(Locale.getDefault(), "%02d/%d", targetMonth, targetYear));
+        intent.putExtra(IntentsKey.EXTRA_SOURCE_SCREEN, "InvoiceMainActivity");
+        if (!TextUtils.isEmpty(invoiceId)) {
+            intent.putExtra(IntentsKey.EXTRA_INVOICE_ID, invoiceId);
+        }
+
+        if (reading != null) {
+            intent.putExtra(IntentsKey.EXTRA_READING_ID, reading.readingId);
+            intent.putExtra(MeterBillingActivity.EXTRA_OLD_ELEC, reading.oldElectricIndex);
+            intent.putExtra(MeterBillingActivity.EXTRA_NEW_ELEC, reading.newElectricIndex);
+            intent.putExtra(MeterBillingActivity.EXTRA_ELEC_PRICE,
+                    reading.electricityPrice > 0 ? reading.electricityPrice : 3800);
+            intent.putExtra(MeterBillingActivity.EXTRA_OLD_WATER, reading.oldWaterIndex);
+            intent.putExtra(MeterBillingActivity.EXTRA_NEW_WATER, reading.newWaterIndex);
+            intent.putExtra(MeterBillingActivity.EXTRA_WATER_PRICE,
+                    reading.waterPrice > 0 ? reading.waterPrice : 25000);
+        } else {
+            intent.putExtra(MeterBillingActivity.EXTRA_OLD_ELEC, 0.0);
+            intent.putExtra(MeterBillingActivity.EXTRA_ELEC_PRICE, 3800.0);
+            intent.putExtra(MeterBillingActivity.EXTRA_OLD_WATER, 0.0);
+            intent.putExtra(MeterBillingActivity.EXTRA_WATER_PRICE, 25000.0);
+        }
+
+        meterBillingLauncher.launch(intent);
+    }
+
+    private void openMeterBillingScreenForInvoice(Invoice invoice) {
+        if (invoice == null) return;
+        Room room = invoice.roomId != null ? roomMap.get(invoice.roomId.trim()) : null;
+        if (room == null) {
+            room = new Room();
+            room.roomId = invoice.roomId;
+            room.buildingId = invoice.buildingId;
+            room.roomName = invoice.roomId;
+            room.floor = 1;
+            room.roomPrice = invoice.roomAmount;
+        }
+        UtilityReading reading = invoice.roomId != null ? readingByRoomMap.get(invoice.roomId.trim()) : null;
+        openMeterBillingScreenInternal(room, reading, invoice.invoiceId);
+    }
+
+    private void openInvoiceDetailDialog(Invoice invoice) {
+        if (invoice == null) return;
+
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_invoice_detail, null);
+        if (dialogView.getBackground() == null) {
+            dialogView.setBackgroundColor(Color.WHITE);
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
+                .create();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.WHITE));
+            dialog.getWindow().setDimAmount(0.65f);
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+        }
+
+        ImageView imgBack = dialogView.findViewById(R.id.imgDetailIconHeader);
+        TextView tvSubInfo = dialogView.findViewById(R.id.tvDetailSubInfo);
+        TextView tvStatusBadge = dialogView.findViewById(R.id.tvDetailStatusBadge);
+        TextView tvTotalAmount = dialogView.findViewById(R.id.tvDetailTotalAmount);
+        TextView tvDueDate = dialogView.findViewById(R.id.tvDetailDueDate);
+        TextView tvCycleLabel = dialogView.findViewById(R.id.tvDetailCycleLabel);
+        TextView tvRoomRent = dialogView.findViewById(R.id.tvDetailRoomRentAmount);
+        TextView tvElectricAmount = dialogView.findViewById(R.id.tvDetailElectricAmount);
+        TextView tvElectricFormula = dialogView.findViewById(R.id.tvDetailElectricFormula);
+        TextView tvWaterAmount = dialogView.findViewById(R.id.tvDetailWaterAmount);
+        TextView tvWaterFormula = dialogView.findViewById(R.id.tvDetailWaterFormula);
+        TextView tvServiceAmount = dialogView.findViewById(R.id.tvDetailServiceAmount);
+        TextView tvSumAmount = dialogView.findViewById(R.id.tvDetailSumAmount);
+        TextView tvPaidMethodBadge = dialogView.findViewById(R.id.tvPaidMethodBadge);
+        TextView tvPaidTimeInfo = dialogView.findViewById(R.id.tvPaidTimeInfo);
+
+        Room room = invoice.roomId != null ? roomMap.get(invoice.roomId.trim()) : null;
+        String roomLabel = room != null && room.roomName != null && !room.roomName.isEmpty()
+                ? "Phòng " + room.roomName
+                : (invoice.roomId != null ? invoice.roomId : "Phòng");
+        String cycleStr = String.format(Locale.getDefault(), "Kỳ T%02d/%d", invoice.month, invoice.year);
+
+        if (tvSubInfo != null) {
+            String tenantPart = (invoice.tenantId != null && !invoice.tenantId.trim().isEmpty())
+                    ? roomLabel + " • " + invoice.tenantId + " • " + cycleStr
+                    : roomLabel + " • " + cycleStr;
+            tvSubInfo.setText(tenantPart);
+        }
+        if (tvCycleLabel != null) {
+            tvCycleLabel.setText(cycleStr);
+        }
+        if (tvStatusBadge != null) {
+            tvStatusBadge.setText("• Đã thanh toán");
+        }
+        if (tvTotalAmount != null) {
+            tvTotalAmount.setText(formatVnd(invoice.totalAmount));
+        }
+        if (tvSumAmount != null) {
+            tvSumAmount.setText(formatVnd(invoice.totalAmount));
+        }
+        if (tvDueDate != null) {
+            tvDueDate.setText("Hóa đơn kỳ " + String.format(Locale.getDefault(), "%02d/%d", invoice.month, invoice.year) + " đã hoàn tất");
+        }
+        if (tvRoomRent != null) {
+            tvRoomRent.setText(formatVnd(invoice.roomAmount));
+        }
+        if (tvElectricAmount != null) {
+            tvElectricAmount.setText(formatVnd(invoice.electricAmount));
+        }
+        if (tvWaterAmount != null) {
+            tvWaterAmount.setText(formatVnd(invoice.waterAmount));
+        }
+        if (tvServiceAmount != null) {
+            tvServiceAmount.setText(formatVnd(invoice.serviceFee));
+        }
+
+        UtilityReading reading = invoice.roomId != null ? readingByRoomMap.get(invoice.roomId.trim()) : null;
+        if (reading != null) {
+            double elecUsed = Math.max(0, reading.newElectricIndex - reading.oldElectricIndex);
+            double waterUsed = Math.max(0, reading.newWaterIndex - reading.oldWaterIndex);
+            if (tvElectricFormula != null) {
+                tvElectricFormula.setText(String.format(Locale.getDefault(),
+                        "Chỉ số: %s → %s (%s kWh @ %s đ)",
+                        currencyFormat.format(reading.oldElectricIndex),
+                        currencyFormat.format(reading.newElectricIndex),
+                        currencyFormat.format(elecUsed),
+                        currencyFormat.format(Math.round(reading.electricityPrice))));
+            }
+            if (tvWaterFormula != null) {
+                tvWaterFormula.setText(String.format(Locale.getDefault(),
+                        "Chỉ số: %s → %s (%s m³ @ %s đ)",
+                        currencyFormat.format(reading.oldWaterIndex),
+                        currencyFormat.format(reading.newWaterIndex),
+                        currencyFormat.format(waterUsed),
+                        currencyFormat.format(Math.round(reading.waterPrice))));
+            }
+        }
+
+        Payment matchedPayment = null;
+        for (Payment p : allPayments) {
+            if (invoice.invoiceId != null && invoice.invoiceId.equals(p.invoiceId)) {
+                matchedPayment = p;
+                break;
+            }
+        }
+        if (tvPaidMethodBadge != null) {
+            String methodLabel = (matchedPayment != null && "CASH".equalsIgnoreCase(matchedPayment.paymentMethod))
+                    ? "Tiền mặt" : "VietQR / Chuyển khoản";
+            tvPaidMethodBadge.setText(methodLabel);
+        }
+        if (tvPaidTimeInfo != null) {
+            Date payDate = (matchedPayment != null && matchedPayment.paymentDate != null)
+                    ? matchedPayment.paymentDate.toDate()
+                    : (invoice.createdAt != null ? invoice.createdAt.toDate() : new Date());
+            tvPaidTimeInfo.setText("Đã thanh toán ngày " + dateFormat.format(payDate));
+        }
+
+        if (imgBack != null) {
+            imgBack.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        dialog.show();
+    }
+
+    private void openConfirmPaymentDialog(Invoice invoice) {
+        if (invoice == null) return;
+
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_confirm_payment, null);
+        if (dialogView.getBackground() == null) {
+            dialogView.setBackgroundColor(Color.WHITE);
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
+                .create();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.WHITE));
+            dialog.getWindow().setDimAmount(0.65f);
+        }
+
+        MaterialButton btnClose = dialogView.findViewById(R.id.btnCloseConfirmPayment);
+        TextView tvRoomTenant = dialogView.findViewById(R.id.tvConfirmPaymentRoomTenant);
+        TextView tvCycle = dialogView.findViewById(R.id.tvConfirmPaymentCycle);
+        TextView tvAmount = dialogView.findViewById(R.id.tvConfirmPaymentAmount);
+        TextView tvDate = dialogView.findViewById(R.id.tvConfirmPaymentDate);
+        EditText etNote = dialogView.findViewById(R.id.etConfirmPaymentNote);
+
+        MaterialCardView cardTransfer = dialogView.findViewById(R.id.cardMethodTransfer);
+        MaterialCardView cardCash = dialogView.findViewById(R.id.cardMethodCash);
+        ImageView ivTransferCheck = dialogView.findViewById(R.id.ivTransferSelectedCheck);
+        ImageView ivCashCheck = dialogView.findViewById(R.id.ivCashSelectedCheck);
+
+        MaterialButton btnCancel = dialogView.findViewById(R.id.btnCancelConfirmPayment);
+        MaterialButton btnSubmit = dialogView.findViewById(R.id.btnSubmitConfirmPayment);
+
+        Room room = invoice.roomId != null ? roomMap.get(invoice.roomId.trim()) : null;
+        String roomLabel = room != null && room.roomName != null && !room.roomName.isEmpty()
+                ? "Phòng " + room.roomName
+                : (invoice.roomId != null ? invoice.roomId : "Phòng");
+
+        String tenantLabel = (invoice.tenantId != null && !invoice.tenantId.trim().isEmpty())
+                ? roomLabel + " • " + invoice.tenantId
+                : roomLabel;
+
+        if (tvRoomTenant != null) {
+            tvRoomTenant.setText(tenantLabel);
+        }
+        if (tvCycle != null) {
+            tvCycle.setText(String.format(Locale.getDefault(), "Kỳ T%02d/%d", invoice.month, invoice.year));
+        }
+        if (tvAmount != null) {
+            tvAmount.setText(formatVnd(invoice.totalAmount));
+        }
+        if (tvDate != null) {
+            String today = dateFormat.format(new Date());
+            tvDate.setText(today + " (Hôm nay)");
+        }
+        if (etNote != null && etNote.getText().toString().trim().isEmpty()) {
+            etNote.setHint("Ghi chú cho " + roomLabel + " (tùy chọn)...");
+        }
+
+        final String[] selectedMethod = {"BANK_TRANSFER"};
+        final int strokeActivePx = Math.round(1.5f * getResources().getDisplayMetrics().density);
+        final int strokeInactivePx = Math.round(0.5f * getResources().getDisplayMetrics().density);
+
+        Runnable updateMethodUi = () -> {
+            boolean isTransfer = "BANK_TRANSFER".equals(selectedMethod[0]);
+            if (cardTransfer != null) {
+                cardTransfer.setStrokeWidth(isTransfer ? strokeActivePx : strokeInactivePx);
+            }
+            if (cardCash != null) {
+                cardCash.setStrokeWidth(!isTransfer ? strokeActivePx : strokeInactivePx);
+            }
+            if (ivTransferCheck != null) {
+                ivTransferCheck.setVisibility(isTransfer ? View.VISIBLE : View.GONE);
+            }
+            if (ivCashCheck != null) {
+                ivCashCheck.setVisibility(!isTransfer ? View.VISIBLE : View.GONE);
+            }
+        };
+        updateMethodUi.run();
+
+        if (cardTransfer != null) {
+            cardTransfer.setOnClickListener(v -> {
+                selectedMethod[0] = "BANK_TRANSFER";
+                updateMethodUi.run();
+            });
+        }
+        if (cardCash != null) {
+            cardCash.setOnClickListener(v -> {
+                selectedMethod[0] = "CASH";
+                updateMethodUi.run();
+            });
+        }
+
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (btnCancel != null) {
+            btnCancel.setOnClickListener(v -> dialog.dismiss());
+        }
+        if (btnSubmit != null) {
+            btnSubmit.setOnClickListener(v -> {
+                String note = etNote != null ? etNote.getText().toString().trim() : "";
+                confirmInvoicePayment(invoice, selectedMethod[0], note, roomLabel);
+                dialog.dismiss();
+                Toast.makeText(this, "Đã ghi nhận thanh toán cho " + roomLabel, Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        dialog.show();
+    }
+
+    private String formatVnd(double amount) {
+        return currencyFormat.format(Math.round(amount)) + " đ";
+    }
+
+    private String formatShortMillion(double amount) {
+        if (amount >= 1_000_000) {
+            return String.format(Locale.getDefault(), "%.1fM", amount / 1_000_000.0);
+        }
+        return currencyFormat.format(Math.round(amount)) + "đ";
+    }
+
+    private String safeText(@Nullable String value) {
+        return value != null ? value : "";
+    }
+
+    // =========================================================================
+    // ADAPTERS NỘI BỘ CHO 3 RECYCLERVIEW CHÍNH + LỊCH SỬ THANH TOÁN
+    // =========================================================================
+
+    static class PendingMeterAdapter extends RecyclerView.Adapter<PendingMeterAdapter.ViewHolder> {
+        interface OnMeterActionListener {
+            void onRecordMeterAndBill(Room room, @Nullable UtilityReading reading);
+        }
+
+        private final List<Room> rooms = new ArrayList<>();
+        private final Map<String, UtilityReading> readingMap = new HashMap<>();
+        private final OnMeterActionListener listener;
+        private final NumberFormat nf = NumberFormat.getInstance(Locale.GERMANY);
+
+        PendingMeterAdapter(OnMeterActionListener listener) {
+            this.listener = listener;
+        }
+
+        void setData(List<Room> newRooms, Map<String, UtilityReading> newReadings) {
+            rooms.clear();
+            rooms.addAll(newRooms);
+            readingMap.clear();
+            readingMap.putAll(newReadings);
+            notifyDataSetChanged();
+        }
+
+        @Override
+        public ViewHolder onCreateViewHolder(android.view.ViewGroup parent, int viewType) {
+            View v = android.view.LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_meter_room_draft, parent, false);
+            return new ViewHolder(v);
+        }
+
+        @Override
+        public void onBindViewHolder(ViewHolder holder, int position) {
+            Room room = rooms.get(position);
+            UtilityReading reading = room.roomId != null ? readingMap.get(room.roomId.trim()) : null;
+
+            String code = room.roomName != null ? room.roomName : "";
+            holder.tvDraftRoomCode.setText(code);
+            holder.tvDraftRoomTitle.setText("Phòng " + code + " – Tầng " + room.floor);
+            holder.tvDraftTenantName.setText(room.currentContractId != null ? "Đang có hợp đồng" : "Phòng");
+            holder.tvDraftMeterStatus.setText("Chưa chốt");
+
+            double oldElec = reading != null ? reading.oldElectricIndex : 0;
+            double oldWater = reading != null ? reading.oldWaterIndex : 0;
+            holder.tvDraftElectricOld.setText(nf.format(oldElec) + " kWh");
+            holder.tvDraftWaterOld.setText(nf.format(oldWater) + " m³");
+
+            holder.btnRecordMeterAndBill.setOnClickListener(v -> {
+                if (listener != null) listener.onRecordMeterAndBill(room, reading);
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return rooms.size();
+        }
+
+        static class ViewHolder extends RecyclerView.ViewHolder {
+            TextView tvDraftRoomCode, tvDraftRoomTitle, tvDraftTenantName, tvDraftMeterStatus;
+            TextView tvDraftElectricOld, tvDraftWaterOld;
+            MaterialButton btnRecordMeterAndBill;
+
+            ViewHolder(View itemView) {
+                super(itemView);
+                tvDraftRoomCode = itemView.findViewById(R.id.tvDraftRoomCode);
+                tvDraftRoomTitle = itemView.findViewById(R.id.tvDraftRoomTitle);
+                tvDraftTenantName = itemView.findViewById(R.id.tvDraftTenantName);
+                tvDraftMeterStatus = itemView.findViewById(R.id.tvDraftMeterStatus);
+                tvDraftElectricOld = itemView.findViewById(R.id.tvDraftElectricOld);
+                tvDraftWaterOld = itemView.findViewById(R.id.tvDraftWaterOld);
+                btnRecordMeterAndBill = itemView.findViewById(R.id.btnRecordMeterAndBill);
+            }
+        }
+    }
+
+    static class InvoiceRoomAdapter extends RecyclerView.Adapter<InvoiceRoomAdapter.ViewHolder> {
+        interface OnInvoiceActionListener {
+            void onViewDetail(Invoice invoice);
+            void onConfirmPayment(Invoice invoice);
+        }
+
+        private final List<Invoice> invoices = new ArrayList<>();
+        private final Map<String, Room> roomMap = new HashMap<>();
+        private final Map<String, UtilityReading> readingMap = new HashMap<>();
+        private final Map<String, Building> buildingMap = new HashMap<>();
+        private final OnInvoiceActionListener listener;
+        private final NumberFormat nf = NumberFormat.getInstance(Locale.GERMANY);
+
+        InvoiceRoomAdapter(OnInvoiceActionListener listener) {
+            this.listener = listener;
+        }
+
+        void setData(List<Invoice> items,
+                     Map<String, Room> rooms,
+                     Map<String, UtilityReading> readings,
+                     Map<String, Building> buildings) {
+            invoices.clear();
+            invoices.addAll(items);
+            roomMap.clear();
+            roomMap.putAll(rooms);
+            readingMap.clear();
+            readingMap.putAll(readings);
+            buildingMap.clear();
+            if (buildings != null) {
+                buildingMap.putAll(buildings);
+            }
+            notifyDataSetChanged();
+        }
+
+        @Override
+        public ViewHolder onCreateViewHolder(android.view.ViewGroup parent, int viewType) {
+            View v = android.view.LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_invoice_room, parent, false);
+            return new ViewHolder(v);
+        }
+
+        @Override
+        public void onBindViewHolder(ViewHolder holder, int position) {
+            Invoice inv = invoices.get(position);
+            Room room = inv.roomId != null ? roomMap.get(inv.roomId.trim()) : null;
+            UtilityReading reading = inv.roomId != null ? readingMap.get(inv.roomId.trim()) : null;
+
+            String roomCode = room != null && room.roomName != null ? room.roomName : (inv.roomId != null ? inv.roomId : "");
+            holder.tvRoomNumberBadge.setText(roomCode);
+            holder.tvRoomTitle.setText("Phòng " + roomCode);
+
+            String effectiveBuildingId = !TextUtils.isEmpty(inv.buildingId)
+                    ? inv.buildingId.trim()
+                    : (room != null ? room.buildingId : null);
+            Building bld = !TextUtils.isEmpty(effectiveBuildingId) ? buildingMap.get(effectiveBuildingId) : null;
+            String buildingName = (bld != null && !TextUtils.isEmpty(bld.buildingName))
+                    ? bld.buildingName.trim()
+                    : (!TextUtils.isEmpty(effectiveBuildingId) ? effectiveBuildingId : "Chưa rõ tòa");
+
+            String tenantPart = inv.tenantId != null ? "KH: " + inv.tenantId : "Hóa đơn kỳ " + inv.month + "/" + inv.year;
+            holder.tvTenantInfo.setText(buildingName + " • " + tenantPart);
+
+            Context ctx = holder.itemView.getContext();
+            boolean isPaid = "PAID".equalsIgnoreCase(inv.status);
+            holder.tvInvoiceStatusBadge.setText(isPaid ? "Đã thanh toán" : "Chưa thanh toán");
+            if (isPaid) {
+                holder.tvInvoiceStatusBadge.setBackgroundResource(R.drawable.bg_status_success);
+                holder.tvInvoiceStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.success));
+            } else {
+                holder.tvInvoiceStatusBadge.setBackgroundResource(R.drawable.bg_status_error);
+                holder.tvInvoiceStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.error));
+            }
+
+            holder.tvRoomRentFee.setText(nf.format(Math.round(inv.roomAmount)) + " đ");
+
+            if (reading != null) {
+                double elecUsed = Math.max(0, reading.newElectricIndex - reading.oldElectricIndex);
+                double waterUsed = Math.max(0, reading.newWaterIndex - reading.oldWaterIndex);
+                holder.tvElectricFormula.setText(String.format(Locale.getDefault(),
+                        "Điện (%s → %s = %s kWh)",
+                        nf.format(reading.oldElectricIndex),
+                        nf.format(reading.newElectricIndex),
+                        nf.format(elecUsed)));
+                holder.tvWaterFormula.setText(String.format(Locale.getDefault(),
+                        "Nước (%s → %s = %s m³)",
+                        nf.format(reading.oldWaterIndex),
+                        nf.format(reading.newWaterIndex),
+                        nf.format(waterUsed)));
+            } else {
+                holder.tvElectricFormula.setText("Tiền điện");
+                holder.tvWaterFormula.setText("Tiền nước");
+            }
+
+            holder.tvElectricFee.setText(nf.format(Math.round(inv.electricAmount)) + " đ");
+            holder.tvWaterFee.setText(nf.format(Math.round(inv.waterAmount)) + " đ");
+            holder.tvServiceFee.setText(nf.format(Math.round(inv.serviceFee)) + " đ");
+            holder.tvTotalAmount.setText(nf.format(Math.round(inv.totalAmount)) + " đ");
+
+            holder.tvPaymentChannelValue.setText(isPaid ? "Đã thu" : "Chờ thu");
+            holder.btnViewDetail.setVisibility(View.VISIBLE);
+            holder.btnViewDetail.setText(isPaid ? "Xem chi tiết" : "Sửa chỉ số");
+            holder.btnViewDetail.setOnClickListener(v -> {
+                if (listener != null) listener.onViewDetail(inv);
+            });
+            holder.btnConfirmPayment.setVisibility(isPaid ? View.GONE : View.VISIBLE);
+            holder.btnConfirmPayment.setOnClickListener(v -> {
+                if (listener != null) listener.onConfirmPayment(inv);
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return invoices.size();
+        }
+
+        static class ViewHolder extends RecyclerView.ViewHolder {
+            TextView tvRoomNumberBadge, tvRoomTitle, tvTenantInfo, tvInvoiceStatusBadge;
+            TextView tvRoomRentFee, tvElectricFormula, tvElectricFee, tvWaterFormula, tvWaterFee, tvServiceFee;
+            TextView tvPaymentChannelValue, tvTotalAmount;
+            MaterialButton btnViewDetail, btnConfirmPayment;
+
+            ViewHolder(View itemView) {
+                super(itemView);
+                tvRoomNumberBadge = itemView.findViewById(R.id.tvRoomNumberBadge);
+                tvRoomTitle = itemView.findViewById(R.id.tvRoomTitle);
+                tvTenantInfo = itemView.findViewById(R.id.tvTenantInfo);
+                tvInvoiceStatusBadge = itemView.findViewById(R.id.tvInvoiceStatusBadge);
+                tvRoomRentFee = itemView.findViewById(R.id.tvRoomRentFee);
+                tvElectricFormula = itemView.findViewById(R.id.tvElectricFormula);
+                tvElectricFee = itemView.findViewById(R.id.tvElectricFee);
+                tvWaterFormula = itemView.findViewById(R.id.tvWaterFormula);
+                tvWaterFee = itemView.findViewById(R.id.tvWaterFee);
+                tvServiceFee = itemView.findViewById(R.id.tvServiceFee);
+                tvPaymentChannelValue = itemView.findViewById(R.id.tvPaymentChannelValue);
+                tvTotalAmount = itemView.findViewById(R.id.tvTotalAmount);
+                btnViewDetail = itemView.findViewById(R.id.btnViewDetail);
+                btnConfirmPayment = itemView.findViewById(R.id.btnConfirmPayment);
+            }
+        }
+    }
+
+    static class MaintenanceExpenseAdapter extends RecyclerView.Adapter<MaintenanceExpenseAdapter.ViewHolder> {
+        interface OnMaintenanceActionListener {
+            void onEdit(Maintenance item);
+            void onDelete(Maintenance item);
+        }
+
+        private final List<Maintenance> items = new ArrayList<>();
+        private final Map<String, Room> roomMap = new HashMap<>();
+        private final OnMaintenanceActionListener listener;
+        private final NumberFormat nf = NumberFormat.getInstance(Locale.GERMANY);
+        private final SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+
+        MaintenanceExpenseAdapter(OnMaintenanceActionListener listener) {
+            this.listener = listener;
+        }
+
+        void setData(List<Maintenance> newItems, Map<String, Room> rooms) {
+            items.clear();
+            items.addAll(newItems);
+            roomMap.clear();
+            roomMap.putAll(rooms);
+            notifyDataSetChanged();
+        }
+
+        @Override
+        public ViewHolder onCreateViewHolder(android.view.ViewGroup parent, int viewType) {
+            View v = android.view.LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_maintenance_expense, parent, false);
+            return new ViewHolder(v);
+        }
+
+        @Override
+        public void onBindViewHolder(ViewHolder holder, int position) {
+            Maintenance m = items.get(position);
+            Room room = m.roomId != null ? roomMap.get(m.roomId.trim()) : null;
+
+            String badge = room != null && room.roomName != null ? room.roomName : "Tòa";
+            holder.tvMaintenanceRoomBadge.setText(badge);
+            holder.tvMaintenanceTitle.setText(m.title != null ? m.title : "Phiếu bảo trì");
+
+            String vendor = m.handledBy != null ? "Thợ: " + m.handledBy : "Kỹ thuật";
+            String dateStr = m.createdAt != null ? sdf.format(m.createdAt.toDate()) : "";
+            holder.tvMaintenanceVendorAndDate.setText(dateStr.isEmpty() ? vendor : vendor + " • " + dateStr);
+
+            boolean done = "COMPLETED".equalsIgnoreCase(m.status);
+            holder.tvMaintenanceStatus.setText(done ? "Hoàn tất" : "Đang xử lý");
+            holder.tvMaintenanceAmount.setText(nf.format(Math.round(m.repairCost)) + " đ");
+
+            if (m.description != null && !m.description.isEmpty() && holder.tvMaintenanceCategoryNote != null) {
+                holder.tvMaintenanceCategoryNote.setText(m.description);
+            }
+
+            holder.btnEditMaintenance.setOnClickListener(v -> {
+                if (listener != null) listener.onEdit(m);
+            });
+            holder.btnDeleteMaintenance.setOnClickListener(v -> {
+                if (listener != null) listener.onDelete(m);
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return items.size();
+        }
+
+        static class ViewHolder extends RecyclerView.ViewHolder {
+            TextView tvMaintenanceRoomBadge, tvMaintenanceTitle, tvMaintenanceVendorAndDate, tvMaintenanceStatus;
+            TextView tvMaintenanceAmount;
+            @Nullable
+            TextView tvMaintenanceCategoryNote;
+            MaterialButton btnEditMaintenance, btnDeleteMaintenance;
+
+            ViewHolder(View itemView) {
+                super(itemView);
+                tvMaintenanceRoomBadge = itemView.findViewById(R.id.tvMaintenanceRoomBadge);
+                tvMaintenanceTitle = itemView.findViewById(R.id.tvMaintenanceTitle);
+                tvMaintenanceVendorAndDate = itemView.findViewById(R.id.tvMaintenanceVendorAndDate);
+                tvMaintenanceStatus = itemView.findViewById(R.id.tvMaintenanceStatus);
+                tvMaintenanceAmount = itemView.findViewById(R.id.tvMaintenanceAmount);
+                tvMaintenanceCategoryNote = itemView.findViewById(R.id.tvMaintenanceCategoryNote);
+                btnEditMaintenance = itemView.findViewById(R.id.btnEditMaintenance);
+                btnDeleteMaintenance = itemView.findViewById(R.id.btnDeleteMaintenance);
+            }
+        }
+    }
+
+    static class RecentPaymentAdapter extends RecyclerView.Adapter<RecentPaymentAdapter.ViewHolder> {
+        private final List<Payment> payments = new ArrayList<>();
+        private final NumberFormat nf = NumberFormat.getInstance(Locale.GERMANY);
+        private final SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+
+        void setData(List<Payment> list) {
+            payments.clear();
+            payments.addAll(list);
+            notifyDataSetChanged();
+        }
+
+        @Override
+        public ViewHolder onCreateViewHolder(android.view.ViewGroup parent, int viewType) {
+            LinearLayout row = new LinearLayout(parent.getContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, 10, 0, 10);
+
+            TextView tvLeft = new TextView(parent.getContext());
+            tvLeft.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            tvLeft.setTextSize(13f);
+            tvLeft.setTextColor(ContextCompat.getColor(parent.getContext(), R.color.text_primary));
+
+            TextView tvRight = new TextView(parent.getContext());
+            LinearLayout.LayoutParams rightParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            rightParams.setMarginStart(14);
+            tvRight.setLayoutParams(rightParams);
+            tvRight.setTextSize(13f);
+            tvRight.setTypeface(tvRight.getTypeface(), android.graphics.Typeface.BOLD);
+            tvRight.setTextColor(ContextCompat.getColor(parent.getContext(), R.color.primary));
+
+            row.addView(tvLeft);
+            row.addView(tvRight);
+            return new ViewHolder(row, tvLeft, tvRight);
+        }
+
+        @Override
+        public void onBindViewHolder(ViewHolder holder, int position) {
+            Payment p = payments.get(position);
+            String label = p.note != null && !p.note.isEmpty() ? p.note : (p.invoiceId != null ? p.invoiceId : "Thanh toán");
+            String method = "CASH".equalsIgnoreCase(p.paymentMethod) ? "Tiền mặt" : "Chuyển khoản";
+            String date = p.paymentDate != null ? sdf.format(p.paymentDate.toDate()) : "";
+
+            holder.tvLeft.setText(date.isEmpty() ? (label + " • " + method) : (label + " • " + method + " (" + date + ")"));
+            holder.tvRight.setText("+" + nf.format(Math.round(p.amount)) + " đ");
+        }
+
+        @Override
+        public int getItemCount() {
+            return payments.size();
+        }
+
+        static class ViewHolder extends RecyclerView.ViewHolder {
+            final TextView tvLeft;
+            final TextView tvRight;
+
+            ViewHolder(View itemView, TextView tvLeft, TextView tvRight) {
+                super(itemView);
+                this.tvLeft = tvLeft;
+                this.tvRight = tvRight;
+            }
+        }
+    }
+}

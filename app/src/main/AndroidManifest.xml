@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+
     <uses-permission android:name="android.permission.INTERNET" />
     <!--Quyền chọn ảnh từ thiết bị khi tải ảnh trước/sau sửa chữa ở MaintenanceReportFragment -->
     <uses-permission
@@ -9,6 +10,7 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -17,9 +19,21 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.CozyKey">
+        android:theme="@style/Theme.CozyKey"
+        tools:targetApi="31">
+
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.tenants.RentalHistoryActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".RoomTenantDetailActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".InvoiceMainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <!-- Dùng cho test bỏ qua đăng nhập
@@ -31,6 +45,11 @@
             <!-- App sẽ kiểm tra Session trong Splash/Login thay vì MainActivity.
                  Nhưng do hiện chưa có SplashActivity nên ta đổi điểm khởi đầu (LAUNCHER) thành LoginActivity -->
         </activity>
+
+        <activity
+            android:name=".MeterBillingActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.auth.LoginActivity"
