@@ -19,7 +19,7 @@
         android:orientation="vertical"
         android:padding="14dp">
 
-        <!-- Hàng trên: Badge phòng + Tên & SĐT + Badge trạng thái -->
+        <!-- Hàng trên: Badge phòng + tầng | Tên & SĐT -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -28,18 +28,39 @@
 
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.CozyKey.Card"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
                 app:cardBackgroundColor="@color/secondary_container">
 
-                <TextView
-                    android:id="@+id/tvTenantRoomCodeBadge"
-                    style="@style/TextAppearance.CozyKey.Title"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
-                    android:text="101"
-                    android:textColor="@color/primary" />
+                    android:orientation="vertical"
+                    android:padding="4dp">
+
+                    <TextView
+                        android:id="@+id/tvTenantRoomCodeBadge"
+                        style="@style/TextAppearance.CozyKey.Title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
+                        android:text="101"
+                        android:textColor="@color/primary"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvTenantFloorLabel"
+                        style="@style/TextAppearance.CozyKey.Caption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:includeFontPadding="false"
+                        android:text="Tầng 1"
+                        android:textColor="@color/primary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <LinearLayout
@@ -56,24 +77,41 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Hoàng Tuấn Kiệt" />
+                    android:text="Hoàng Tuấn Kiệt"
+                    android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tvTenantPhone"
-                    style="@style/TextAppearance.CozyKey.Body"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="0918 223 445"
-                    android:textColor="@color/text_secondary" />
+                    android:layout_marginTop="3dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:src="@android:drawable/ic_menu_call"
+                        app:tint="@color/primary" />
+
+                    <TextView
+                        android:id="@+id/tvTenantPhone"
+                        style="@style/TextAppearance.CozyKey.Body"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:text="0918 223 445"
+                        android:textColor="@color/text_secondary" />
+                </LinearLayout>
             </LinearLayout>
 
+            <!-- Giữ lại badge trạng thái (ẩn mặc định) để tránh lỗi null nếu Adapter cũ còn gọi -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardTenantStatusBadge"
                 style="@style/Widget.CozyKey.Card"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="@color/success_container">
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/warning_container">
 
                 <TextView
                     android:id="@+id/tvTenantStatusBadge"
@@ -82,13 +120,13 @@
                     android:layout_height="wrap_content"
                     android:paddingHorizontal="10dp"
                     android:paddingVertical="5dp"
-                    android:text="Đang lưu trú"
-                    android:textColor="@color/success"
+                    android:text="Đã trả phòng"
+                    android:textColor="@color/warning"
                     android:textStyle="bold" />
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
-        <!-- Khối thông tin chính dùng Card.Variant đồng bộ hệ thống -->
+        <!-- Khối thông tin kỳ thuê dùng Card.Variant đồng bộ hệ thống -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.CozyKey.Card.Variant"
             android:layout_width="match_parent"
@@ -101,100 +139,131 @@
                 android:orientation="vertical"
                 android:padding="12dp">
 
+                <!-- Thời hạn thuê -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <TextView
-                        style="@style/TextAppearance.CozyKey.Body"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Vị trí định vị"
-                        android:textColor="@color/text_secondary" />
-
-                    <TextView
-                        android:id="@+id/tvTenantBuildingRoom"
                         style="@style/TextAppearance.CozyKey.Body"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tòa CozyHome • Tầng 1 • P.101"
-                        android:textColor="@color/text_primary"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        style="@style/TextAppearance.CozyKey.Body"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Số CCCD"
-                        android:textColor="@color/text_secondary" />
-
-                    <TextView
-                        android:id="@+id/tvTenantIdCard"
-                        style="@style/TextAppearance.CozyKey.Body"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="079201004512"
-                        android:textColor="@color/text_primary"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        style="@style/TextAppearance.CozyKey.Body"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Biển số xe"
-                        android:textColor="@color/text_secondary" />
-
-                    <TextView
-                        android:id="@+id/tvTenantLicensePlate"
-                        style="@style/TextAppearance.CozyKey.Body"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="59C2-845.19"
-                        android:textColor="@color/text_primary"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        style="@style/TextAppearance.CozyKey.Body"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Thời gian lưu trú"
+                        android:maxLines="1"
+                        android:text="Thời hạn thuê:"
                         android:textColor="@color/text_secondary" />
 
                     <TextView
                         android:id="@+id/tvTenantStayRange"
                         style="@style/TextAppearance.CozyKey.Body"
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="01/2024 - Hiện tại"
-                        android:textColor="@color/primary"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:gravity="end"
+                        android:text="01/2023 - 12/2023 (12 tháng)"
+                        android:textColor="@color/text_primary"
                         android:textStyle="bold" />
                 </LinearLayout>
+
+                <!-- Giá thuê cũ -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/TextAppearance.CozyKey.Body"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="Giá thuê cũ:"
+                        android:textColor="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvTenantOldRent"
+                        style="@style/TextAppearance.CozyKey.Title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:gravity="end"
+                        android:text="4.200.000 đ/th"
+                        android:textColor="@color/text_primary"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Trạng thái cọc -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="top"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/TextAppearance.CozyKey.Body"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="Trạng thái cọc:"
+                        android:textColor="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvTenantDepositStatus"
+                        style="@style/TextAppearance.CozyKey.Body"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:gravity="end"
+                        android:text="Hoàn cọc 100%\n(4.200.000 đ)"
+                        android:textColor="@color/success"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Khung ghi chú bàn giao / khấu trừ -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardHandoverNote"
+                    style="@style/Widget.CozyKey.Card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    app:cardBackgroundColor="@color/surface"
+                    app:strokeColor="@color/secondary_container"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="top"
+                        android:orientation="horizontal"
+                        android:padding="10dp">
+
+                        <ImageView
+                            android:id="@+id/ivHandoverNoteIcon"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_marginTop="2dp"
+                            android:src="@drawable/ic_tick"
+                            app:tint="@color/success" />
+
+                        <TextView
+                            android:id="@+id/tvTenantHandoverNote"
+                            style="@style/TextAppearance.CozyKey.Caption"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:lineSpacingExtra="2dp"
+                            android:text="Bàn giao hoàn hảo, đã khấu trừ 350.000 đ điện nước kỳ cuối."
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

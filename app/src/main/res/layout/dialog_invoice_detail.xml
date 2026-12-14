@@ -3,18 +3,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@color/surface"
     android:orientation="vertical"
     android:padding="20dp">
 
-    <!-- THANH KÉO DI CHUYỂN TOP -->
-    <View
-        android:layout_width="40dp"
-        android:layout_height="4dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/bg_pill_stat_secondary" />
-
-    <!-- HEADER: ICON, TIÊU ĐỀ, PHÒNG & NÚT ĐÓNG -->
+    <!-- HEADER: ICON, TIÊU ĐỀ, PHÒNG & NÚT QUAY VỀ / ĐÓNG -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
@@ -28,7 +21,7 @@
             android:background="@drawable/bg_pill_stat_secondary"
             android:contentDescription="Chi tiết hóa đơn"
             android:padding="9dp"
-            android:src="@drawable/ic_invoices"
+            android:src="@drawable/ic_nut_back"
             app:tint="@color/primary" />
 
         <LinearLayout
@@ -36,7 +29,6 @@
             android:layout_height="wrap_content"
             android:layout_centerVertical="true"
             android:layout_marginStart="12dp"
-            android:layout_toStartOf="@id/btnCloseDetail"
             android:layout_toEndOf="@id/imgDetailIconHeader"
             android:orientation="vertical">
 
@@ -58,19 +50,6 @@
                 android:text="Phòng 201 • Lê Hoàng Nam • Kỳ T06/2025"
                 android:textColor="@color/text_secondary" />
         </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/btnCloseDetail"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:background="@drawable/bg_pill_stat_secondary"
-            android:contentDescription="Đóng"
-            android:padding="7dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_nut_back"
-            app:tint="@color/text_secondary" />
     </RelativeLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -420,13 +399,14 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- KHỐI HÌNH THỨC THANH TOÁN (HÓA ĐƠN CHƯA THANH TOÁN) -->
+            <!-- KHỐI HÌNH THỨC THANH TOÁN (ẨN THEO LUỒNG MỚI) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/layoutPaymentMethodSection"
                 style="@style/Widget.CozyKey.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp">
+                android:layout_marginTop="16dp"
+                android:visibility="gone">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -589,7 +569,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:visibility="gone">
+                android:layout_marginBottom="12dp"
+                android:visibility="visible">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -646,7 +627,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- NÚT XÁC NHẬN THANH TOÁN -->
+            <!-- NÚT XÁC NHẬN THANH TOÁN (ẨN THEO LUỒNG MỚI) -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnConfirmDetailPayment"
                 style="@style/Widget.CozyKey.Button.Primary"
@@ -657,6 +638,7 @@
                 android:text="Xác nhận thanh toán"
                 android:textColor="@color/on_primary"
                 android:textSize="15sp"
+                android:visibility="gone"
                 app:backgroundTint="@color/primary"
                 app:icon="@drawable/ic_tick"
                 app:iconGravity="textStart"

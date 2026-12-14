@@ -25,7 +25,7 @@
                 android:id="@+id/layoutHeaderCommon"
                 layout="@layout/layout_header_common" />
 
-            <!-- BÀN LÀM VIỆC & TÀI CHÍNH + 3 KPI -->
+            <!-- BÀN LÀM VIỆC & KPI THEO VAI TRÒ -->
             <LinearLayout
                 android:id="@+id/layoutDashboardBanner"
                 android:layout_width="match_parent"
@@ -33,7 +33,7 @@
                 android:orientation="vertical"
                 android:paddingHorizontal="16dp"
                 android:paddingTop="12dp"
-                android:paddingBottom="16dp">
+                android:paddingBottom="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -47,20 +47,21 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:maxLines="1"
                         android:text="LỊCH SỬ THANH TOÁN  →"
                         android:textColor="@color/primary"
                         android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnExpandFilter"
+                        android:id="@+id/btnSelectBuildingCycle"
                         style="@style/Widget.CozyKey.Button.Secondary"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:maxLines="1"
-                        android:minHeight="40dp"
-                        android:paddingHorizontal="14dp"
-                        android:text="Bộ lọc mở rộng"
-                        android:textSize="13sp" />
+                        android:minHeight="38dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="Tòa A • 06/2025"
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <TextView
@@ -79,12 +80,14 @@
                     android:layout_marginTop="2dp"
                     android:text="Tổng hợp vận hành, công nợ &amp; chi phí chu kỳ 06/2025" />
 
-                <!-- 3 THẺ KPI -->
+                <!-- KPI DÀNH CHO ADMIN -->
                 <LinearLayout
+                    android:id="@+id/layoutKpiAdminOverview"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:orientation="horizontal"
+                    android:visibility="visible"
                     android:weightSum="3">
 
                     <com.google.android.material.card.MaterialCardView
@@ -189,14 +192,203 @@
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
+
+                <!-- KPI DÀNH CHO STAFF (ẨN MẶC ĐỊNH BẰNG GONE, BẬT KHI LÀ STAFF) -->
+                <LinearLayout
+                    android:id="@+id/layoutKpiStaffOperations"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone"
+                    android:weightSum="3">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardStatUncollected"
+                        style="@style/Widget.CozyKey.Card"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="10dp">
+
+                            <TextView
+                                style="@style/TextAppearance.CozyKey.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="CHƯA THU"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvStatUncollectedAmount"
+                                style="@style/TextAppearance.CozyKey.Number"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="15.2M"
+                                android:textColor="@color/error"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/tvStatUncollectedSub"
+                                style="@style/TextAppearance.CozyKey.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="3 hóa đơn"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardStatCollected"
+                        style="@style/Widget.CozyKey.Card"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="3dp"
+                        android:layout_weight="1">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="10dp">
+
+                            <TextView
+                                style="@style/TextAppearance.CozyKey.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="ĐÃ THU"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvStatCollectedAmount"
+                                style="@style/TextAppearance.CozyKey.Number"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="42.5M"
+                                android:textColor="@color/primary"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/tvStatCollectedSub"
+                                style="@style/TextAppearance.CozyKey.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="9 hóa đơn"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/cardStatUnrecorded"
+                        style="@style/Widget.CozyKey.Card"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="10dp">
+
+                            <TextView
+                                style="@style/TextAppearance.CozyKey.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="CHƯA CHỐT"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvStatUnrecordedRooms"
+                                style="@style/TextAppearance.CozyKey.Number"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="2 phòng"
+                                android:textColor="@color/primary"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/tvStatUnrecordedSub"
+                                style="@style/TextAppearance.CozyKey.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Điện nước"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
             </LinearLayout>
 
-            <!-- THEO DÕI HÓA ĐƠN & CHỈ SỐ -->
+            <!-- GHI ĐIỆN NƯỚC KỲ NÀY -->
             <LinearLayout
+                android:id="@+id/layoutMeterSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp">
+                android:paddingHorizontal="16dp"
+                android:visibility="visible">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/TextAppearance.CozyKey.Title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Ghi Điện Nước Kỳ Này"
+                        android:textSize="17sp" />
+
+                    <TextView
+                        android:id="@+id/tvPendingMeterBadge"
+                        style="@style/TextAppearance.CozyKey.Caption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_pill_secondary"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="2 phòng cần ghi"
+                        android:textColor="@color/text_primary"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvPendingMeterRooms"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:nestedScrollingEnabled="false"
+                    tools:itemCount="1"
+                    tools:listitem="@layout/item_meter_room_draft" />
+            </LinearLayout>
+
+            <!-- THEO DÕI & DANH SÁCH HÓA ĐƠN + BỘ LỌC -->
+            <LinearLayout
+                android:id="@+id/layoutInvoiceListSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:visibility="visible">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -287,14 +479,15 @@
                     tools:itemCount="1"
                     tools:listitem="@layout/item_invoice_room" />
 
-                <!-- CARD MẪU PHÒNG CHƯA THANH TOÁN ĐỒNG NHẤT Ô SỐ PHÒNG -->
+                <!-- CARD MẪU PHÒNG CHƯA THANH TOÁN -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardPreviewUnpaidRoom"
                     style="@style/Widget.CozyKey.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:layout_marginBottom="4dp">
+                    android:layout_marginBottom="4dp"
+                    android:visibility="visible">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -335,7 +528,7 @@
                                     style="@style/TextAppearance.CozyKey.Caption"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Trần Minh Anh • 0987.***.112" />
+                                    android:text="Tòa A • Trần Minh Anh • 0987.***.112" />
                             </LinearLayout>
 
                             <TextView
@@ -500,6 +693,7 @@
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPreviewConfirmPayment"
                             style="@style/Widget.CozyKey.Button.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
@@ -511,14 +705,15 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- QUẢN LÝ THU TIỀN & CÔNG NỢ -->
+            <!-- QUẢN LÝ THU TIỀN, CÔNG NỢ & LỊCH SỬ THANH TOÁN -->
             <LinearLayout
                 android:id="@+id/layoutCollectionDebt"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp">
+                android:paddingHorizontal="16dp"
+                android:visibility="visible">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -689,14 +884,15 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- KHỐI BẢO TRÌ (DANH SÁCH BẢO TRÌ + LỊCH SỬ THANH TOÁN -> + INTENT SANG SV3) -->
+            <!-- BẢO TRÌ & SỬA CHỮA (NỐI INTENT SANG SV3) -->
             <LinearLayout
                 android:id="@+id/layoutMaintenanceSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp">
+                android:paddingHorizontal="16dp"
+                android:visibility="visible">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -709,7 +905,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Bảo Trì"
+                        android:text="Bảo Trì &amp; Sửa Chữa"
                         android:textSize="17sp" />
 
                     <TextView
@@ -722,55 +918,117 @@
                         android:paddingVertical="4dp"
                         android:text="1 phiếu xử lý"
                         android:textColor="@color/warning" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAddMaintenanceSv3"
+                        style="@style/Widget.CozyKey.Button.Secondary"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="8dp"
+                        android:insetLeft="0dp"
+                        android:insetTop="0dp"
+                        android:insetRight="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="36dp"
+                        android:minHeight="36dp"
+                        android:padding="0dp"
+                        android:text="+"
+                        android:textColor="@color/primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardMaintenanceContainer"
+                    android:id="@+id/cardMaintenanceSummary"
                     style="@style/Widget.CozyKey.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp">
 
-                    <LinearLayout
+                    <RelativeLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
                         android:padding="12dp">
 
                         <LinearLayout
-                            android:layout_width="match_parent"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:layout_alignParentStart="true"
+                            android:layout_centerVertical="true"
+                            android:orientation="vertical">
 
                             <TextView
-                                style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="DANH SÁCH BẢO TRÌ"
-                                android:textColor="@color/text_secondary"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvShortcutMaintenanceAll"
                                 style="@style/TextAppearance.CozyKey.Caption"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="LỊCH SỬ THANH TOÁN  →"
-                                android:textColor="@color/text_secondary"
+                                android:text="TỔNG CHI PHÍ BẢO TRÌ"
+                                android:textSize="11sp"
                                 android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:id="@+id/btnOpenMaintenanceHistory"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:background="@drawable/bg_pill_stat_secondary"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="5dp">
+
+                                <TextView
+                                    android:id="@+id/tvViewMaintenanceHistory"
+                                    style="@style/TextAppearance.CozyKey.Caption"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Xem lịch sử bảo trì"
+                                    android:textColor="@color/primary"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    style="@style/TextAppearance.CozyKey.Caption"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="4dp"
+                                    android:text="›"
+                                    android:textColor="@color/primary"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
                         </LinearLayout>
 
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvMaintenanceItems"
-                            android:layout_width="match_parent"
+                        <LinearLayout
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:nestedScrollingEnabled="false" />
-                    </LinearLayout>
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:gravity="end"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvMaintenanceTotalAmount"
+                                style="@style/TextAppearance.CozyKey.Number"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="1.350.000 đ"
+                                android:textColor="@color/primary"
+                                android:textSize="16sp" />
+                        </LinearLayout>
+                    </RelativeLayout>
                 </com.google.android.material.card.MaterialCardView>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvMaintenanceExpenses"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:nestedScrollingEnabled="false"
+                    tools:itemCount="2"
+                    tools:listitem="@layout/item_maintenance_expense" />
             </LinearLayout>
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
@@ -781,11 +1039,10 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:background="@color/surface"
-        app:itemActiveIndicatorStyle="@style/Widget.Material3.BottomNavigationView.ActiveIndicator"
-        app:itemIconTint="@color/bottom_nav_selected"
+        app:itemHorizontalTranslationEnabled="false"
         app:itemTextAppearanceActive="@style/TextAppearance.CozyKey.BottomNav"
         app:itemTextAppearanceInactive="@style/TextAppearance.CozyKey.BottomNav"
-        app:itemTextColor="@color/bottom_nav_selected"
-        app:labelVisibilityMode="labeled" />
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/menu_bottom_admin" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

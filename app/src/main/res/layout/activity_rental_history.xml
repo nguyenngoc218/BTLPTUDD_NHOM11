@@ -18,9 +18,23 @@
             android:id="@+id/layoutHeaderCommon"
             layout="@layout/layout_header_common" />
 
+        <!-- Nút back lớn hơn, đặt đè góc trên bên trái thanh header mà không sửa layout_header_common.xml -->
+        <ImageButton
+            android:id="@+id/btnBackAdminTenants"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginTop="-80dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_nut_back" />
+
         <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="32dp"
+            android:layout_weight="1"
             android:fillViewport="true">
 
             <LinearLayout
@@ -28,7 +42,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingHorizontal="16dp"
-                android:paddingTop="16dp"
+                android:paddingTop="12dp"
                 android:paddingBottom="24dp">
 
                 <!-- Hàng định vị nhanh phạm vi / tòa nhà -->
@@ -81,7 +95,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Quản Lý Khách Thuê" />
+                    android:text="Lịch Sử Thuê Phòng" />
 
                 <TextView
                     android:id="@+id/tvAdminTenantsSubtitle"
@@ -89,7 +103,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Danh sách toàn hệ thống, định vị phòng &amp; lịch sử lưu trú"
+                    android:text="Lịch sử thuê phòng, định vị phòng &amp; lịch sử lưu trú"
                     android:textColor="@color/text_secondary" />
 
                 <!-- 2 thẻ thống kê phân biệt màu rõ ràng: ĐANG LƯU TRÚ vs ĐÃ RỜI ĐI -->
@@ -119,7 +133,7 @@
                                 style="@style/TextAppearance.CozyKey.Caption"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="ĐANG LƯU TRÚ"
+                                android:text="TỔNG LƯỢT THUÊ"
                                 android:textColor="@color/success"
                                 android:textStyle="bold" />
 
@@ -170,7 +184,7 @@
                                 style="@style/TextAppearance.CozyKey.Caption"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="ĐÃ RỜI ĐI"
+                                android:text="ĐÃ TRẢ PHÒNG"
                                 android:textColor="@color/primary"
                                 android:textStyle="bold" />
 
@@ -201,7 +215,7 @@
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
-                <!-- Ô tìm kiếm nổi bật hơn với nền surface và viền rõ ràng -->
+                <!-- Ô tìm kiếm -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardSearchBox"
                     style="@style/Widget.CozyKey.Card"
@@ -220,117 +234,215 @@
                         android:background="@android:color/transparent"
                         android:drawableStart="@android:drawable/ic_menu_search"
                         android:drawablePadding="10dp"
-                        android:hint="Tìm theo tên, SĐT, CCCD, biển số xe, phòng..."
+                        android:hint="Tìm theo số phòng, tên khách, SĐT..."
                         android:inputType="text"
                         android:maxLines="1"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="12dp" />
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Hàng chip trạng thái & định vị nhanh: Đang ở (xanh), Đã rời (cam), Tòa nhà (hồng) -->
+                <!-- Hàng chip lọc theo phòng: in đậm toàn bộ chữ -->
                 <HorizontalScrollView
+                    android:id="@+id/hsvRoomChips"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
+                    android:overScrollMode="never"
                     android:scrollbars="none">
 
-                    <LinearLayout
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipGroupRooms"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        app:chipSpacingHorizontal="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnChipAllTenants"
-                            style="@style/Widget.CozyKey.Button.Primary"
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipRoomAll"
                             android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:minWidth="92dp"
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:checked="true"
                             android:minHeight="40dp"
-                            android:fontFamily="@font/plus_jakarta_sans"
-                            android:gravity="center"
-                            android:includeFontPadding="false"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:paddingHorizontal="20dp"
-                            android:text="Tất cả"
+                            android:paddingHorizontal="6dp"
+                            android:text="Tất cả phòng (28)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Body"
+                            android:textColor="@color/surface"
                             android:textSize="13sp"
                             android:textStyle="bold"
-                            app:cornerRadius="20dp" />
+                            app:checkedIcon="@null"
+                            app:chipBackgroundColor="@color/primary"
+                            app:chipCornerRadius="20dp"
+                            app:chipIconVisible="false"
+                            app:chipMinHeight="40dp"
+                            app:chipStrokeWidth="0dp" />
 
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/cardChipStaying"
-                            style="@style/Widget.CozyKey.Card"
+                        <com.google.android.material.chip.Chip
                             android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:layout_marginStart="8dp"
-                            android:minWidth="92dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            app:cardBackgroundColor="@color/success_container"
-                            app:cardCornerRadius="20dp">
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:minHeight="40dp"
+                            android:paddingHorizontal="6dp"
+                            android:text="P.101 (4)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Body"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:checkedIcon="@null"
+                            app:chipBackgroundColor="@color/surface"
+                            app:chipCornerRadius="20dp"
+                            app:chipIconVisible="false"
+                            app:chipMinHeight="40dp"
+                            app:chipStrokeColor="@color/primary_container"
+                            app:chipStrokeWidth="1dp" />
 
-                            <TextView
-                                android:id="@+id/tvChipStaying"
-                                style="@style/TextAppearance.CozyKey.Body"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:gravity="center"
-                                android:paddingHorizontal="20dp"
-                                android:text="Đang ở"
-                                android:textColor="@color/success"
-                                android:textStyle="bold" />
-                        </com.google.android.material.card.MaterialCardView>
-
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/cardChipLeft"
-                            style="@style/Widget.CozyKey.Card"
+                        <com.google.android.material.chip.Chip
                             android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:layout_marginStart="8dp"
-                            android:minWidth="92dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            app:cardBackgroundColor="@color/warning_container"
-                            app:cardCornerRadius="20dp">
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:minHeight="40dp"
+                            android:paddingHorizontal="6dp"
+                            android:text="P.201 (5)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Body"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:checkedIcon="@null"
+                            app:chipBackgroundColor="@color/surface"
+                            app:chipCornerRadius="20dp"
+                            app:chipIconVisible="false"
+                            app:chipMinHeight="40dp"
+                            app:chipStrokeColor="@color/primary_container"
+                            app:chipStrokeWidth="1dp" />
 
-                            <TextView
-                                android:id="@+id/tvChipLeft"
-                                style="@style/TextAppearance.CozyKey.Body"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:gravity="center"
-                                android:paddingHorizontal="20dp"
-                                android:text="Đã rời"
-                                android:textColor="@color/warning"
-                                android:textStyle="bold" />
-                        </com.google.android.material.card.MaterialCardView>
-
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/cardChipByBuilding"
-                            style="@style/Widget.CozyKey.Card"
+                        <com.google.android.material.chip.Chip
                             android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:layout_marginStart="8dp"
-                            android:minWidth="92dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            app:cardBackgroundColor="@color/secondary_container"
-                            app:cardCornerRadius="20dp">
-
-                            <TextView
-                                android:id="@+id/tvChipByBuilding"
-                                style="@style/TextAppearance.CozyKey.Body"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:gravity="center"
-                                android:paddingHorizontal="20dp"
-                                android:text="Tòa nhà"
-                                android:textColor="@color/primary"
-                                android:textStyle="bold" />
-                        </com.google.android.material.card.MaterialCardView>
-                    </LinearLayout>
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:minHeight="40dp"
+                            android:paddingHorizontal="6dp"
+                            android:text="P.302 (3)"
+                            android:textAppearance="@style/TextAppearance.CozyKey.Body"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:checkedIcon="@null"
+                            app:chipBackgroundColor="@color/surface"
+                            app:chipCornerRadius="20dp"
+                            app:chipIconVisible="false"
+                            app:chipMinHeight="40dp"
+                            app:chipStrokeColor="@color/primary_container"
+                            app:chipStrokeWidth="1dp" />
+                    </com.google.android.material.chip.ChipGroup>
                 </HorizontalScrollView>
+
+                <!-- Hàng MỐC THỜI GIAN: in đậm toàn bộ chữ -->
+                <LinearLayout
+                    android:id="@+id/hsvTimeChips"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:src="@android:drawable/ic_menu_recent_history"
+                        app:tint="@color/primary" />
+
+                    <TextView
+                        style="@style/TextAppearance.CozyKey.Body"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginEnd="10dp"
+                        android:maxLines="1"
+                        android:text="MỐC THỜI GIAN:"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <HorizontalScrollView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:overScrollMode="never"
+                        android:scrollbars="none">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupYears"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipSpacingHorizontal="8dp"
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipYear2024"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:checked="true"
+                                android:minHeight="40dp"
+                                android:paddingHorizontal="6dp"
+                                android:text="Năm 2024"
+                                android:textAppearance="@style/TextAppearance.CozyKey.Body"
+                                android:textColor="@color/surface"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                app:checkedIcon="@null"
+                                app:chipBackgroundColor="@color/primary"
+                                app:chipCornerRadius="20dp"
+                                app:chipIconVisible="false"
+                                app:chipMinHeight="40dp"
+                                app:chipStrokeWidth="0dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipYear2023"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:minHeight="40dp"
+                                android:paddingHorizontal="6dp"
+                                android:text="2023"
+                                android:textAppearance="@style/TextAppearance.CozyKey.Body"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                app:checkedIcon="@null"
+                                app:chipBackgroundColor="@color/surface"
+                                app:chipCornerRadius="20dp"
+                                app:chipIconVisible="false"
+                                app:chipMinHeight="40dp"
+                                app:chipStrokeColor="@color/primary_container"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipYearAll"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:minHeight="40dp"
+                                android:paddingHorizontal="6dp"
+                                android:text="Tất cả"
+                                android:textAppearance="@style/TextAppearance.CozyKey.Body"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                app:checkedIcon="@null"
+                                app:chipBackgroundColor="@color/surface"
+                                app:chipCornerRadius="20dp"
+                                app:chipIconVisible="false"
+                                app:chipMinHeight="40dp"
+                                app:chipStrokeColor="@color/primary_container"
+                                app:chipStrokeWidth="1dp" />
+                        </com.google.android.material.chip.ChipGroup>
+                    </HorizontalScrollView>
+                </LinearLayout>
 
                 <!-- Bộ lọc định vị theo Tòa nhà & Phòng dàn đều chiều rộng -->
                 <LinearLayout
@@ -382,7 +494,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Danh Sách Khách Thuê" />
+                        android:text="Lịch Sử Thuê Theo Phòng" />
 
                     <TextView
                         android:id="@+id/tvTenantResultCount"
@@ -394,7 +506,7 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Danh sách khách thuê -->
+                <!-- Danh sách khách thuê / lịch sử thuê phòng -->
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvAdminTenants"
                     android:layout_width="match_parent"
@@ -419,7 +531,7 @@
                         android:layout_height="wrap_content"
                         android:gravity="center"
                         android:padding="24dp"
-                        android:text="Không tìm thấy khách thuê phù hợp với bộ lọc." />
+                        android:text="Không tìm thấy lịch sử thuê phòng phù hợp với bộ lọc." />
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>

@@ -57,11 +57,11 @@
                 style="@style/TextAppearance.CozyKey.Caption"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_status_success"
+                android:background="@drawable/bg_status_error"
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="6dp"
-                android:text="Đã thanh toán"
-                android:textColor="@color/success"
+                android:text="Chưa thanh toán"
+                android:textColor="@color/error"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -254,10 +254,10 @@
             style="@style/Widget.CozyKey.Button.Primary"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="8dp"
             android:text="Xác nhận thanh toán"
             android:textColor="@color/on_primary"
-            android:visibility="gone"
+            android:visibility="visible"
             app:backgroundTint="@color/primary" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
