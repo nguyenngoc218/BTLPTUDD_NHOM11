@@ -344,10 +344,12 @@ public class OverviewFragment extends Fragment {
     }
     // tối đa 2 thẻ hóa đơn ch thu trong ds
     private void  renderTopUnpaidInvoices(List<OverviewRepository.UnpaidInvoiceItem> items){
+        if (layoutUnpaidInvoicesList == null) return;
+        layoutUnpaidInvoicesList.removeAllViews();
         if (items == null || items.isEmpty()){
-            layoutUnpaidInvoicesList.removeAllViews();
             return;
         }
+        boolean isAllBuildings = (selectedBuildingId == null);
         float density = getResources().getDisplayMetrics().density;
         int limit = Math.min(items.size(), 2); // max hthi 2 hóa đơn
         for(int i=0;i<limit;i++){
@@ -358,9 +360,7 @@ public class OverviewFragment extends Fragment {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
             );
-            if(i>0){
-                lp.topMargin = (int) (6*density);
-            }
+            lp.topMargin = (i == 0) ? (int) (8 * density) : (int) (10 * density);
             rowCard.setLayoutParams(lp);
             rowCard.setRadius(10f*density);
             rowCard.setCardElevation(0f);
@@ -370,10 +370,12 @@ public class OverviewFragment extends Fragment {
             LinearLayout row = new LinearLayout(requireContext());
             row.setOrientation(LinearLayout.VERTICAL);
             row.setPadding((int) (10 * density), (int) (8 * density), (int) (10 * density), (int) (8 * density));
+
             String roomText = !ValidationUtils.isEmpty(inv.roomLabel) ? inv.roomLabel.trim() : "Phòng";
-            String tenantText = !ValidationUtils.isEmpty(inv.tenantName) ? inv.tenantName.trim() :"";
+            String buildingPrefix = (isAllBuildings && !ValidationUtils.isEmpty(inv.buildingName)) ? inv.buildingName.trim() + " • " : "";
+            String tenantText = !ValidationUtils.isEmpty(inv.tenantName) ? " - "+ inv.tenantName.trim() :"";
             TextView tvTitle = new TextView(requireContext());
-            tvTitle.setText(roomText+" - "+tenantText);
+            tvTitle.setText(buildingPrefix + roomText + tenantText);
             tvTitle.setTextColor(ContextCompat.getColor(requireContext(),R.color.text_primary));
             tvTitle.setTextSize(12f);
             tvTitle.setTypeface(tvTitle.getTypeface(), Typeface.BOLD);

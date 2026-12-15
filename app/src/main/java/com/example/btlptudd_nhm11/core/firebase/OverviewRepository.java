@@ -4,8 +4,10 @@ import androidx.annotation.NonNull;
 
 import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
 import com.example.btlptudd_nhm11.core.models.Building;
+import com.example.btlptudd_nhm11.core.models.Maintenance;
 import com.example.btlptudd_nhm11.core.models.User;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
+import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
@@ -21,17 +23,20 @@ public class OverviewRepository {
     public static class UnpaidInvoiceItem {
         public final String invoiceId;
         public final String buildingId;
+        public final String buildingName;
         public final String roomLabel;
         public final String tenantName;
         public final double amount;
 
         public UnpaidInvoiceItem(String invoiceId,
                                  String buildingId,
+                                 String buildingName,
                                  String roomLabel,
                                  String tenantName,
                                  double amount) {
             this.invoiceId = invoiceId;
             this.buildingId = buildingId;
+            this.buildingName = buildingName;
             this.roomLabel = roomLabel;
             this.tenantName = tenantName;
             this.amount = amount;
@@ -344,53 +349,119 @@ public class OverviewRepository {
                         if (isPaid && inCurrentPeriod) {
                             bStats.totalIncome += total;
                         } else if (!isPaid) {
-                            bStats.unpaidInvoiceCount++;
-                            bStats.totalUnpaidAmount += total;
-
-                            // [CẬP NHẬT] Tra cứu tên phòng thật từ roomNameMap trước khi dùng roomId
-                            String roomId = iDoc.getString("roomId");
-                            String roomLabel = iDoc.getString("roomName");
-                            if (ValidationUtils.isEmpty(roomLabel) && !ValidationUtils.isEmpty(roomId)) {
-                                roomLabel = roomNameMap.get(roomId.trim());
-                            }
-                            if (ValidationUtils.isEmpty(roomLabel)) {
-                                roomLabel = !ValidationUtils.isEmpty(roomId) ? roomId.trim() : "Phòng";
-                            }
-
-                            // [CẬP NHẬT] Tra cứu tên khách thuê từ tenantNameMap / hợp đồng / phòng
-                            String tenantName = iDoc.getString("tenantName");
-                            if (ValidationUtils.isEmpty(tenantName)) {
-                                String tenantId = iDoc.getString("tenantId");
-                                if (!ValidationUtils.isEmpty(tenantId)) {
-                                    tenantName = tenantNameMap.get(tenantId.trim());
+                            String docId = iDoc.getId();
+                            boolean alreadyExists = false;
+                            for (UnpaidInvoiceItem existing : bStats.unpaidInvoices) {
+                                if (docId.equals(existing.invoiceId)) {
+                                    alreadyExists = true;
+                                    break;
                                 }
                             }
-                            if (ValidationUtils.isEmpty(tenantName) && !ValidationUtils.isEmpty(roomId)) {
-                                tenantName = roomContractTenantNameMap.get(roomId.trim());
-                            }
-                            if (ValidationUtils.isEmpty(tenantName) && !ValidationUtils.isEmpty(roomId)) {
-                                String fallbackTenantId = roomTenantIdMap.get(roomId.trim());
-                                if (!ValidationUtils.isEmpty(fallbackTenantId)) {
-                                    tenantName = tenantNameMap.get(fallbackTenantId);
-                                }
-                            }
-                            if (ValidationUtils.isEmpty(tenantName)) {
-                                tenantName = "";
-                            }
+                            if (!alreadyExists) {
+                                bStats.unpaidInvoiceCount++;
+                                bStats.totalUnpaidAmount += total;
 
-                            bStats.unpaidInvoices.add(new UnpaidInvoiceItem(
-                                    iDoc.getId(), bId, roomLabel, tenantName.trim(), total
-                            ));
+                                // [CẬP NHẬT] Tra cứu tên phòng thật từ roomNameMap trước khi dùng roomId
+                                String roomId = iDoc.getString("roomId");
+                                String roomLabel = iDoc.getString("roomName");
+                                if (ValidationUtils.isEmpty(roomLabel) && !ValidationUtils.isEmpty(roomId)) {
+                                    roomLabel = roomNameMap.get(roomId.trim());
+                                }
+                                if (ValidationUtils.isEmpty(roomLabel)) {
+                                    roomLabel = !ValidationUtils.isEmpty(roomId) ? roomId.trim() : "Phòng";
+                                }
+                                // [CẬP NHẬT] Tra cứu tên khách thuê từ tenantNameMap / hợp đồng / phòng
+                                String tenantName = iDoc.getString("tenantName");
+                                if (ValidationUtils.isEmpty(tenantName)) {
+                                    String tenantId = iDoc.getString("tenantId");
+                                    if (!ValidationUtils.isEmpty(tenantId)) {
+                                        tenantName = tenantNameMap.get(tenantId.trim());
+                                    }
+                                }
+                                if (ValidationUtils.isEmpty(tenantName) && !ValidationUtils.isEmpty(roomId)) {
+                                    tenantName = roomContractTenantNameMap.get(roomId.trim());
+                                }
+                                if (ValidationUtils.isEmpty(tenantName) && !ValidationUtils.isEmpty(roomId)) {
+                                    String fallbackTenantId = roomTenantIdMap.get(roomId.trim());
+                                    if (!ValidationUtils.isEmpty(fallbackTenantId)) {
+                                        tenantName = tenantNameMap.get(fallbackTenantId);
+                                    }
+                                }
+                                if (ValidationUtils.isEmpty(tenantName)) {
+                                    tenantName = "";
+                                }
+                                bStats.unpaidInvoices.add(new UnpaidInvoiceItem(
+                                        docId, bId,bStats.buildingName, roomLabel, tenantName.trim(), total
+                                ));
+                            }
                         }
                     }
 
                     bStats.netProfit = bStats.totalIncome - bStats.totalExpense;
+                    loadMaintenancesForBuilding(
+                            bId, bStats, curMonth, curYear,
+                            roomNameMap, count, done, lock, summary, listener
+                    );
+                })
+                .addOnFailureListener(e -> {
+                    loadMaintenancesForBuilding(
+                            bId, bStats, curMonth, curYear,
+                            roomNameMap, count, done, lock, summary, listener
+                    );
+                });
+    }
+    private void loadMaintenancesForBuilding(String bId,
+                                             BuildingOverviewStats bStats,
+                                             int curMonth,
+                                             int curYear,
+                                             Map<String, String> roomNameMap,
+                                             int count,
+                                             AtomicInteger done,
+                                             Object lock,
+                                             OverviewSummary summary,
+                                             OnOverviewLoadedListener listener) {
+        db.collection(FirestoreCollections.MAINTENANCE)
+                .whereEqualTo("buildingId", bId)
+                .get()
+                .addOnSuccessListener(mSnap -> {
+                    int ticketCount = 0;
+                    List<String> ticketLabels = new ArrayList<>();
+
+                    for (QueryDocumentSnapshot mDoc : mSnap) {
+                        Maintenance m = mDoc.toObject(Maintenance.class);
+                        if (m == null) continue;
+
+                        // Lọc theo tháng/năm hiện tại (ưu tiên completedAt, lùi về createdAt)
+                        Timestamp ts = m.completedAt != null ? m.completedAt : m.createdAt;
+                        if (ts == null) continue;
+                        Calendar c = Calendar.getInstance();
+                        c.setTime(ts.toDate());
+                        int mMonth = c.get(Calendar.MONTH) + 1;
+                        int mYear = c.get(Calendar.YEAR);
+                        if (mMonth != curMonth || mYear != curYear) continue;
+
+                        ticketCount++;
+                        String label = null;
+                        if (!ValidationUtils.isEmpty(m.roomId) && roomNameMap != null) {
+                            label = roomNameMap.get(m.roomId.trim());
+                        }
+                        if (ValidationUtils.isEmpty(label)) {
+                            label = "Khu chung";
+                        }
+                        if (!ticketLabels.contains(label)) {
+                            ticketLabels.add(label);
+                        }
+                    }
+
+                    // Ghi đè bằng số phiếu thực tế của tòa nhà trong tháng hiện tại
+                    bStats.maintenanceRooms = ticketCount;
+                    bStats.maintenanceRoomNames.clear();
+                    bStats.maintenanceRoomNames.addAll(ticketLabels);
 
                     synchronized (lock) {
                         summary.perBuildingStats.put(bId, bStats);
                         accumulateToAll(summary.allBuildingsStats, bStats);
                     }
-
                     if (done.incrementAndGet() == count) {
                         summary.allBuildingsStats.netProfit =
                                 summary.allBuildingsStats.totalIncome
@@ -400,7 +471,6 @@ public class OverviewRepository {
                 })
                 .addOnFailureListener(e -> {
                     synchronized (lock) {
-                        bStats.netProfit = bStats.totalIncome - bStats.totalExpense;
                         summary.perBuildingStats.put(bId, bStats);
                         accumulateToAll(summary.allBuildingsStats, bStats);
                     }
@@ -412,7 +482,6 @@ public class OverviewRepository {
                     }
                 });
     }
-
     private void accumulateToAll(BuildingOverviewStats all, BuildingOverviewStats src) {
         all.totalRooms += src.totalRooms;
         all.rentedRooms += src.rentedRooms;
@@ -428,4 +497,5 @@ public class OverviewRepository {
         all.totalIncome += src.totalIncome;
         all.totalExpense += src.totalExpense;
     }
+
 }
