@@ -13,9 +13,11 @@ public class User {
     public String avatarUrl;
     public String role; // "ADMIN", "EMP", "USER"
     public boolean isActive = true;
+    public String status; // "ACTIVE", "LOCKED", "INACTIVE"
     public List<String> assignedBuildingIds;
     public String note;
     public Timestamp createdAt;
+    public String createdBy;
 
     public User() {}
 }

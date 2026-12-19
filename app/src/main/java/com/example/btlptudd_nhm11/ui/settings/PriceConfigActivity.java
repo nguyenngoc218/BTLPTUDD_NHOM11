@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.AdapterView;
@@ -30,9 +31,12 @@ import com.example.btlptudd_nhm11.core.models.PriceConfig;
 import com.example.btlptudd_nhm11.core.models.ServiceItem;
 import com.example.btlptudd_nhm11.core.utils.CloudinaryHelper;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
+import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.android.material.switchmaterial.SwitchMaterial;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.Query;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -57,7 +61,7 @@ public class PriceConfigActivity extends AppCompatActivity {
 
     private SettingsRepository settingsRepository;
     private PriceConfig currentConfig;
-    private String selectedBuildingId = "BUILDING_DEMO_01";
+    private String selectedBuildingId = null;
     private String qrImageUrl = "";
     private List<String> buildingIdsCache = new ArrayList<>();
 
@@ -250,9 +254,27 @@ public class PriceConfigActivity extends AppCompatActivity {
     }
 
     private void loadBuildingsList() {
-        // Nạp danh sách tòa nhà vào Spinner
-        FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS)
-                .get()
+        SessionManager sessionManager =
+                new SessionManager(this);
+        boolean isAdmin = sessionManager.isAdmin();
+        String currentUserId = sessionManager.getCurrentUserId();
+        if (TextUtils.isEmpty(currentUserId)) {
+            currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                    ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                    : "";
+        }
+
+        if (TextUtils.isEmpty(currentUserId)) {
+            selectedBuildingId = null;
+            setFormEnabled(false);
+            return;
+        }
+
+        Query query = isAdmin
+                ? FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereEqualTo("createdBy", currentUserId)
+                : FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
+
+        query.get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
                     List<String> buildingNames = new ArrayList<>();
                     buildingIdsCache.clear();
@@ -260,18 +282,31 @@ public class PriceConfigActivity extends AppCompatActivity {
                     if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
                         for (DocumentSnapshot doc : queryDocumentSnapshots.getDocuments()) {
                             buildingIdsCache.add(doc.getId());
-                            String name = doc.getString("name");
+                            String name = doc.getString("buildingName");
+                            if (ValidationUtils.isEmpty(name)) {
+                                name = doc.getString("name");
+                            }
                             buildingNames.add(name != null ? name : "Tòa nhà " + doc.getId());
                         }
+
+                        ArrayAdapter<String> adapter = new ArrayAdapter<>(PriceConfigActivity.this, R.layout.item_spinner_text, buildingNames);
+                        adapter.setDropDownViewResource(R.layout.item_spinner_text);
+                        spBuilding.setAdapter(adapter);
+
+                        if (!buildingIdsCache.isEmpty()) {
+                            selectedBuildingId = buildingIdsCache.get(0);
+                            setFormEnabled(true);
+                            loadPriceConfig(selectedBuildingId);
+                        }
                     } else {
-                        // Mặc định 1 tòa mẫu
                         buildingIdsCache.add("");
                         buildingNames.add("Chưa có tòa nhà");
+                        ArrayAdapter<String> adapter = new ArrayAdapter<>(PriceConfigActivity.this, R.layout.item_spinner_text, buildingNames);
+                        adapter.setDropDownViewResource(R.layout.item_spinner_text);
+                        spBuilding.setAdapter(adapter);
+                        selectedBuildingId = null;
+                        setFormEnabled(false);
                     }
-
-                    ArrayAdapter<String> adapter = new ArrayAdapter<>(PriceConfigActivity.this, R.layout.item_spinner_text, buildingNames);
-                    adapter.setDropDownViewResource(R.layout.item_spinner_text);
-                    spBuilding.setAdapter(adapter);
                 })
                 .addOnFailureListener(e -> {
                     selectedBuildingId = null;

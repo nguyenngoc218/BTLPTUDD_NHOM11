@@ -50,6 +50,7 @@ public class LoginActivity extends AppCompatActivity {
     private View cvGoogleLogin;
     
     private boolean isPasswordVisible = false;
+    private boolean selectedRoleIsAdmin = true;
     
     private AuthRepository authRepository;
     private SessionManager sessionManager;
@@ -177,6 +178,7 @@ public class LoginActivity extends AppCompatActivity {
     );
 
     private void setAdminRoleUI() {
+        selectedRoleIsAdmin = true;
         llRoleAdmin.setBackgroundResource(R.drawable.bg_pill_secondary);
         llRoleStaff.setBackgroundResource(android.R.color.transparent);
         
@@ -206,6 +208,7 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void setStaffRoleUI() {
+        selectedRoleIsAdmin = false;
         llRoleStaff.setBackgroundResource(R.drawable.bg_pill_secondary);
         llRoleAdmin.setBackgroundResource(android.R.color.transparent);
         
@@ -351,6 +354,16 @@ public class LoginActivity extends AppCompatActivity {
             @Override
             public void onSuccess() {
                 progressDialog.dismiss();
+                if (selectedRoleIsAdmin && !sessionManager.isAdmin()) {
+                    SessionManager.logout(LoginActivity.this);
+                    Toast.makeText(LoginActivity.this, "Tài khoản không thuộc vai trò Chủ trọ (ADMIN)! Vui lòng chọn tab Nhân viên.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (!selectedRoleIsAdmin && !sessionManager.isEmployee()) {
+                    SessionManager.logout(LoginActivity.this);
+                    Toast.makeText(LoginActivity.this, "Tài khoản không thuộc vai trò Nhân viên (EMP)! Vui lòng chọn tab Chủ trọ.", Toast.LENGTH_LONG).show();
+                    return;
+                }
                 Toast.makeText(LoginActivity.this, "Đăng nhập thành công!", Toast.LENGTH_SHORT).show();
                 goToMainActivity();
             }

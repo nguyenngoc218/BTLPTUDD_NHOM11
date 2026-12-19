@@ -2,6 +2,9 @@ package com.example.btlptudd_nhm11.core.utils;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.firebase.auth.FirebaseAuth;
 
 public class SessionManager {
@@ -57,10 +60,20 @@ public class SessionManager {
         editor.apply();
     }
 
-    // Tiện ích đăng xuất kết hợp Firebase Auth
+    // Tiện ích đăng xuất kết hợp Firebase Auth & Google Sign-In
     public static void logout(Context context) {
-        FirebaseAuth.getInstance().signOut();
+        try {
+            FirebaseAuth.getInstance().signOut();
+        } catch (Exception ignored) {}
+
         if (context != null) {
+            try {
+                GoogleSignInOptions gso =
+                        new GoogleSignInOptions.Builder(
+                                GoogleSignInOptions.DEFAULT_SIGN_IN).build();
+                GoogleSignIn.getClient(context, gso).signOut();
+            } catch (Exception ignored) {}
+
             SessionManager sessionManager = new SessionManager(context);
             sessionManager.clearSession();
         }

@@ -7,7 +7,9 @@ import com.example.btlptudd_nhm11.core.models.Building;
 import com.example.btlptudd_nhm11.core.models.Invoice;
 import com.example.btlptudd_nhm11.core.models.Maintenance;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
@@ -85,8 +87,26 @@ public class StatisticsRepository {
     }
 
     public void getBuildings(boolean isAdminOrOwner, String userId, @NonNull OnBuildingsLoadedListener listener) {
-        db.collection("buildings")
-                .get()
+        if (ValidationUtils.isEmpty(userId)) {
+            userId = FirebaseAuth.getInstance().getCurrentUser() != null
+                    ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                    : "";
+        }
+        if (ValidationUtils.isEmpty(userId)) {
+            listener.onSuccess(new ArrayList<>());
+            return;
+        }
+
+        Query query;
+        if (isAdminOrOwner) {
+            query = db.collection(FirestoreCollections.BUILDINGS)
+                    .whereEqualTo("createdBy", userId);
+        } else {
+            query = db.collection(FirestoreCollections.BUILDINGS)
+                    .whereArrayContains("employeeIds", userId);
+        }
+
+        query.get()
                 .addOnSuccessListener(querySnapshot -> {
                     List<Building> result = new ArrayList<>();
                     for (QueryDocumentSnapshot doc : querySnapshot) {
@@ -110,11 +130,25 @@ public class StatisticsRepository {
                                int selectedQuarter,
                                int selectedYear,
                                @NonNull OnStatisticsLoadedListener listener) {
+        String uid = FirebaseAuth.getInstance().getCurrentUser() != null
+                ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                : "";
+        loadStatistics(true, uid, buildingId, filterMode, selectedMonth, selectedQuarter, selectedYear, listener);
+    }
+
+    public void loadStatistics(boolean isAdmin,
+                               String currentUserId,
+                               String buildingId,
+                               int filterMode,
+                               int selectedMonth,
+                               int selectedQuarter,
+                               int selectedYear,
+                               @NonNull OnStatisticsLoadedListener listener) {
         boolean isAllBuildings = ALL_BUILDINGS_ID.equalsIgnoreCase(buildingId) || ValidationUtils.isEmpty(buildingId);
 
-        // [MỚI] Chế độ "Tất cả tòa nhà": lấy danh sách tòa, tổng hợp từng tòa và cộng gộp
+        // [MỚI] Chế độ "Tất cả tòa nhà": lấy danh sách tòa thuộc tài khoản hiện tại, tổng hợp từng tòa và cộng gộp
         if (isAllBuildings) {
-            getBuildings(true, null, new OnBuildingsLoadedListener() {
+            getBuildings(isAdmin, currentUserId, new OnBuildingsLoadedListener() {
                 @Override
                 public void onSuccess(List<Building> buildings) {
                     if (buildings.isEmpty()) {

@@ -54,8 +54,12 @@ public class AuthRepository {
                     if (documentSnapshot.exists()) {
                         User user = documentSnapshot.toObject(User.class);
                         if (user != null) {
-                            if (!user.isActive) {
+                            boolean isLocked = !user.isActive
+                                    || "LOCKED".equalsIgnoreCase(user.status)
+                                    || "INACTIVE".equalsIgnoreCase(user.status);
+                            if (isLocked) {
                                 auth.signOut();
+                                sessionManager.clearSession();
                                 callback.onError("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
                             } else {
                                 // Lưu session và trả về thành công

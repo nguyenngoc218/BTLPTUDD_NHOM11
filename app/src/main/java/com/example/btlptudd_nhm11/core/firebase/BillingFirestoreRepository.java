@@ -15,8 +15,10 @@ import com.example.btlptudd_nhm11.core.models.Room;
 import com.example.btlptudd_nhm11.core.models.ServiceItem;
 import com.example.btlptudd_nhm11.core.models.UtilityReading;
 import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.WriteBatch;
 
@@ -68,20 +70,31 @@ public class BillingFirestoreRepository {
     public void fetchBuildings(@Nullable String filterEmployeeId,
                                boolean isAdmin,
                                @NonNull DataCallback<List<Building>> callback) {
-        db.collection(FirestoreCollections.BUILDINGS)
-                .get()
-                .addOnSuccessListener(query -> {
+        String currentUserId = filterEmployeeId;
+        if (TextUtils.isEmpty(currentUserId)) {
+            currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                    ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                    : "";
+        }
+        if (TextUtils.isEmpty(currentUserId)) {
+            callback.onSuccess(new ArrayList<>());
+            return;
+        }
+
+        Query query = isAdmin
+                ? db.collection(FirestoreCollections.BUILDINGS).whereEqualTo("createdBy", currentUserId)
+                : db.collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
+
+        query.get()
+                .addOnSuccessListener(snap -> {
                     List<Building> list = new ArrayList<>();
-                    for (DocumentSnapshot doc : query.getDocuments()) {
+                    for (DocumentSnapshot doc : snap.getDocuments()) {
                         Building b = doc.toObject(Building.class);
                         if (b == null) continue;
                         if (TextUtils.isEmpty(b.buildingId)) {
                             b.buildingId = doc.getId();
                         }
-                        if (isAdmin || TextUtils.isEmpty(filterEmployeeId)
-                                || (b.employeeIds != null && b.employeeIds.contains(filterEmployeeId))) {
-                            list.add(b);
-                        }
+                        list.add(b);
                     }
                     callback.onSuccess(list);
                 })

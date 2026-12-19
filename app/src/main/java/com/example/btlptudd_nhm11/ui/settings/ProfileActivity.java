@@ -27,12 +27,17 @@ import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
 import com.example.btlptudd_nhm11.core.utils.CloudinaryHelper;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
+import java.util.ArrayList;
+import java.util.List;
+
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserInfo;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.Query;
 
 import java.io.File;
 import java.util.HashMap;
@@ -257,19 +262,51 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     private void loadStatistics() {
-        FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS)
-                .get()
-                .addOnSuccessListener(queryDocumentSnapshots -> {
-                    int count = queryDocumentSnapshots != null ? queryDocumentSnapshots.size() : 0;
-                    tvStatBuildings.setText(count + " Tòa Nhà");
-                });
+        SessionManager sessionManager = new SessionManager(this);
+        boolean isAdmin = sessionManager.isAdmin();
+        String currentUserId = sessionManager.getCurrentUserId();
+        if (currentUserId == null || currentUserId.isEmpty()) {
+            currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                    ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                    : "";
+        }
 
-        FirebaseHelper.getFirestore().collection(FirestoreCollections.ROOMS)
-                .get()
-                .addOnSuccessListener(queryDocumentSnapshots -> {
-                    int count = queryDocumentSnapshots != null ? queryDocumentSnapshots.size() : 0;
-                    tvStatRooms.setText(count + " Phòng");
-                });
+        if (currentUserId.isEmpty()) {
+            tvStatBuildings.setText("0 Tòa Nhà");
+            tvStatRooms.setText("0 Phòng");
+            return;
+        }
+
+        Query buildingQuery = isAdmin
+                ? FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereEqualTo("createdBy", currentUserId)
+                : FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
+
+        buildingQuery.get().addOnSuccessListener(queryDocumentSnapshots -> {
+            int count = queryDocumentSnapshots != null ? queryDocumentSnapshots.size() : 0;
+            tvStatBuildings.setText(count + " Tòa Nhà");
+
+            if (queryDocumentSnapshots == null || queryDocumentSnapshots.isEmpty()) {
+                tvStatRooms.setText("0 Phòng");
+                return;
+            }
+
+            List<String> bIds = new ArrayList<>();
+            for (DocumentSnapshot doc : queryDocumentSnapshots.getDocuments()) {
+                bIds.add(doc.getId());
+            }
+
+            FirebaseHelper.getFirestore().collection(FirestoreCollections.ROOMS)
+                    .whereIn("buildingId", bIds)
+                    .get()
+                    .addOnSuccessListener(roomSnap -> {
+                        int rCount = roomSnap != null ? roomSnap.size() : 0;
+                        tvStatRooms.setText(rCount + " Phòng");
+                    })
+                    .addOnFailureListener(e -> tvStatRooms.setText("0 Phòng"));
+        }).addOnFailureListener(e -> {
+            tvStatBuildings.setText("0 Tòa Nhà");
+            tvStatRooms.setText("0 Phòng");
+        });
     }
 
     private void uploadAvatarToCloudinary(Uri imageUri) {

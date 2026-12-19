@@ -16,6 +16,8 @@ import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
 import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
 import com.example.btlptudd_nhm11.core.models.PriceHistory;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
+import com.example.btlptudd_nhm11.core.utils.SessionManager;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
@@ -43,8 +45,8 @@ public class PriceHistoryActivity extends AppCompatActivity {
             buildingId = getIntent().getStringExtra("building_id");
             buildingName = getIntent().getStringExtra("building_name");
         }
-        if (buildingId == null || buildingId.isEmpty()) {
-            buildingId = "BUILDING_DEMO_01"; // Fallback
+        if (buildingId == null) {
+            buildingId = "";
         }
 
         initViews();
@@ -74,12 +76,54 @@ public class PriceHistoryActivity extends AppCompatActivity {
     }
 
     private void loadHistory() {
+        if (buildingId == null || buildingId.isEmpty()) {
+            SessionManager sessionManager =
+                    new SessionManager(this);
+            String currentUserId = sessionManager.getCurrentUserId();
+            if (currentUserId == null || currentUserId.isEmpty()) {
+                currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                        ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                        : "";
+            }
+
+            if (currentUserId.isEmpty()) {
+                showEmptyHistoryState();
+                return;
+            }
+
+            FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS)
+                    .whereEqualTo("createdBy", currentUserId)
+                    .limit(1)
+                    .get()
+                    .addOnSuccessListener(snap -> {
+                        if (snap != null && !snap.isEmpty()) {
+                            buildingId = snap.getDocuments().get(0).getId();
+                            String name = snap.getDocuments().get(0).getString("buildingName");
+                            if (name == null || name.isEmpty()) {
+                                name = snap.getDocuments().get(0).getString("name");
+                            }
+                            if (name != null && !name.isEmpty()) {
+                                buildingName = name;
+                                tvBuildingName.setText(buildingName);
+                            }
+                            fetchHistoryForBuilding(buildingId);
+                        } else {
+                            showEmptyHistoryState();
+                        }
+                    })
+                    .addOnFailureListener(e -> showEmptyHistoryState());
+            return;
+        }
+
+        fetchHistoryForBuilding(buildingId);
+    }
+
+    private void fetchHistoryForBuilding(String bId) {
         DialogUtils.showLoadingDialog(this, "Đang tải lịch sử...");
 
         FirebaseHelper.getFirestore().collection(FirestoreCollections.PRICE_CONFIGS)
-                .document(buildingId)
+                .document(bId)
                 .collection("history")
-                .orderBy("updatedAt", Query.Direction.DESCENDING)
                 .get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
                     DialogUtils.dismissLoadingDialog();
@@ -88,23 +132,35 @@ public class PriceHistoryActivity extends AppCompatActivity {
                     if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
                         for (QueryDocumentSnapshot doc : queryDocumentSnapshots) {
                             PriceHistory history = doc.toObject(PriceHistory.class);
-                            historyList.add(history);
+                            if (history != null) {
+                                historyList.add(history);
+                            }
                         }
+                        historyList.sort((h1, h2) -> {
+                            if (h1.updatedAt == null && h2.updatedAt == null) return 0;
+                            if (h1.updatedAt == null) return 1;
+                            if (h2.updatedAt == null) return -1;
+                            return h2.updatedAt.compareTo(h1.updatedAt);
+                        });
+
                         tvHistoryCount.setText(historyList.size() + " lần cập nhật");
                         llEmptyState.setVisibility(View.GONE);
                         rvHistory.setVisibility(View.VISIBLE);
                     } else {
-                        tvHistoryCount.setText("0 lần cập nhật");
-                        llEmptyState.setVisibility(View.VISIBLE);
-                        rvHistory.setVisibility(View.GONE);
+                        showEmptyHistoryState();
                     }
                     adapter.notifyDataSetChanged();
                 })
                 .addOnFailureListener(e -> {
                     DialogUtils.dismissLoadingDialog();
                     Toast.makeText(this, "Lỗi tải lịch sử: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    llEmptyState.setVisibility(View.VISIBLE);
-                    rvHistory.setVisibility(View.GONE);
+                    showEmptyHistoryState();
                 });
+    }
+
+    private void showEmptyHistoryState() {
+        tvHistoryCount.setText("0 lần cập nhật");
+        llEmptyState.setVisibility(View.VISIBLE);
+        rvHistory.setVisibility(View.GONE);
     }
 }

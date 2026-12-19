@@ -34,14 +34,19 @@ public class BuildingRepository {
 
     // 1. LẤY DANH SÁCH TÒA NHÀ (PHÂN QUYỀN ADMIN / NHÂN VIÊN)
     /**
-     * - Admin: Lấy toàn bộ danh sách tòa nhà, sắp xếp mới nhất lên đầu.
+     * - Admin: Chỉ lấy danh sách tòa nhà do Admin này tạo (createdBy == currentUserId).
      * - Nhân viên: Chỉ lấy những tòa nhà có UID nằm trong mảng employeeIds.
      */
     public void getBuildings(boolean isAdmin, String currentUserId, OnBuildingsLoadedListener listener) {
+        if (currentUserId == null || currentUserId.isEmpty()) {
+            listener.onSuccess(new ArrayList<>());
+            return;
+        }
+
         Query query;
         if (isAdmin) {
             query = db.collection(FirestoreCollections.BUILDINGS)
-                    .orderBy("createdAt", Query.Direction.DESCENDING);
+                    .whereEqualTo("createdBy", currentUserId);
         } else {
             query = db.collection(FirestoreCollections.BUILDINGS)
                     .whereArrayContains("employeeIds", currentUserId);
@@ -52,9 +57,20 @@ public class BuildingRepository {
                     List<Building> list = new ArrayList<>();
                     for (QueryDocumentSnapshot doc : queryDocumentSnapshots) {
                         Building building = doc.toObject(Building.class);
-                        building.buildingId = doc.getId();
-                        list.add(building);
+                        if (building != null) {
+                            building.buildingId = doc.getId();
+                            list.add(building);
+                        }
                     }
+
+                    // Sắp xếp mới nhất lên đầu ở Client để tránh lỗi thiếu Composite Index
+                    list.sort((b1, b2) -> {
+                        if (b1.createdAt == null && b2.createdAt == null) return 0;
+                        if (b1.createdAt == null) return 1;
+                        if (b2.createdAt == null) return -1;
+                        return b2.createdAt.compareTo(b1.createdAt);
+                    });
+
                     listener.onSuccess(list);
                 })
                 .addOnFailureListener(listener::onFailure);

@@ -568,8 +568,13 @@ public class StatisticsFragment extends Fragment {
         // Nếu người dùng đang chọn chế độ tùy chỉnh (MODE_CUSTOM — ví dụ chọn một tháng/năm bất kỳ từ hộp thoại lịch), hệ thống sẽ ánh xạ nó về chế độ lọc theo tháng (MODE_MONTH) để StatisticsRepository hiểu và truy vấn đúng theo selectedMonth và selectedYear.
         int repoMode = (filterMode==MODE_CUSTOM) ? MODE_MONTH:filterMode;
         DialogUtils.showLoadingDialog(requireContext(),"Đang tổng hợp thống kê...");
-        //Gọi hàm bất đồng bộ từ StatisticsRepository, truyền vào đầy đủ 5 tham số lọc
+        boolean isAdmin = isAdmin();
+        String currentUserId = sessionManager.getCurrentUserId();
+        if (currentUserId == null) currentUserId = "";
+        //Gọi hàm bất đồng bộ từ StatisticsRepository, truyền vào đầy đủ tham số phân quyền
         statisticsRepository.loadStatistics(
+                isAdmin,
+                currentUserId,
                 buildingId,
                 repoMode,
                 selectedMonth,

@@ -18,8 +18,10 @@ import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
 import com.example.btlptudd_nhm11.core.firebase.StaffRepository;
 import com.example.btlptudd_nhm11.core.models.User;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
+import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
@@ -110,8 +112,17 @@ public class StaffDetailActivity extends AppCompatActivity {
 
     private void loadBuildingsAndStaffInfo() {
         DialogUtils.showLoadingDialog(this, "Đang tải dữ liệu...");
-        
+        SessionManager sessionManager =
+                new SessionManager(this);
+        String currentUserId = sessionManager.getCurrentUserId();
+        if (currentUserId == null || currentUserId.isEmpty()) {
+            currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                    ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                    : "";
+        }
+
         FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS)
+                .whereEqualTo("createdBy", currentUserId)
                 .get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
                     buildingIds.clear();
@@ -121,8 +132,13 @@ public class StaffDetailActivity extends AppCompatActivity {
                     if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
                         for (QueryDocumentSnapshot doc : queryDocumentSnapshots) {
                             String id = doc.getId();
-                            String name = doc.getString("name");
-                            if (name == null || name.isEmpty()) name = "Tòa nhà " + id;
+                            String name = doc.getString("buildingName");
+                            if (name == null || name.isEmpty()) {
+                                name = doc.getString("name");
+                            }
+                            if (name == null || name.isEmpty()) {
+                                name = id;
+                            }
                             
                             buildingIds.add(id);
                             buildingNames.add(name);
@@ -133,7 +149,19 @@ public class StaffDetailActivity extends AppCompatActivity {
                             chip.setTag(id);
                             chip.setChipBackgroundColorResource(R.color.surface);
                             chip.setCheckedIconVisible(true);
-                            chip.setOnCheckedChangeListener((buttonView, isChecked) -> updateSelectedBuildingsCount());
+                            chip.setCheckedIconTint(ColorStateList.valueOf(getResources().getColor(R.color.primary)));
+                            chip.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                                if (isChecked) {
+                                    chip.setTextColor(getResources().getColor(R.color.primary));
+                                    chip.setChipStrokeColor(ColorStateList.valueOf(getResources().getColor(R.color.primary)));
+                                    chip.setChipStrokeWidth(2f * getResources().getDisplayMetrics().density);
+                                } else {
+                                    chip.setTextColor(getResources().getColor(R.color.text_primary));
+                                    chip.setChipStrokeColor(ColorStateList.valueOf(getResources().getColor(R.color.surface_tertiary)));
+                                    chip.setChipStrokeWidth(getResources().getDisplayMetrics().density);
+                                }
+                                updateSelectedBuildingsCount();
+                            });
                             cgBuildings.addView(chip);
                         }
                     }

@@ -107,6 +107,11 @@ public class RoomRepository {
 
     // 1. Lấy danh sách phòng theo buildingId
     public void getRoomsByBuilding(String buildingId, OnRoomsLoadedListener listener) {
+        if (ValidationUtils.isEmpty(buildingId)) {
+            listener.onSuccess(new ArrayList<>());
+            return;
+        }
+
         db.collection(FirestoreCollections.ROOMS)
                 .whereEqualTo("buildingId", buildingId)
                 .get()
@@ -114,8 +119,10 @@ public class RoomRepository {
                     List<Room> rooms = new ArrayList<>();
                     for (QueryDocumentSnapshot doc : queryDocumentSnapshots) {
                         Room room = doc.toObject(Room.class);
-                        room.roomId = doc.getId();
-                        rooms.add(room);
+                        if (room != null) {
+                            room.roomId = doc.getId();
+                            rooms.add(room);
+                        }
                     }
                     listener.onSuccess(rooms);
                 })
@@ -124,6 +131,11 @@ public class RoomRepository {
 
     // 2. Thống kê số phòng đang thuê / đang trống của tòa nhà
     public void getRoomStatsByBuilding(String buildingId, OnRoomStatsLoadedListener listener) {
+        if (ValidationUtils.isEmpty(buildingId)) {
+            listener.onLoaded(0, 0, 0);
+            return;
+        }
+
         db.collection(FirestoreCollections.ROOMS)
                 .whereEqualTo("buildingId", buildingId)
                 .get()

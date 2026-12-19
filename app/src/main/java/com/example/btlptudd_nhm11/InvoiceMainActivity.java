@@ -39,6 +39,7 @@ import com.example.btlptudd_nhm11.core.models.Payment;
 import com.example.btlptudd_nhm11.core.models.Room;
 import com.example.btlptudd_nhm11.core.models.UtilityReading;
 import com.example.btlptudd_nhm11.core.utils.IntentsKey;
+import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceHistoryFragment;
 import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceReportFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -46,8 +47,10 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
@@ -59,6 +62,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class InvoiceMainActivity extends AppCompatActivity {
 
@@ -330,72 +334,208 @@ public class InvoiceMainActivity extends AppCompatActivity {
 
     private class InvoiceDataHelper {
         void syncAllFromFirestore() {
-            db.collection(FirestoreCollections.BUILDINGS)
-                    .get()
-                    .addOnSuccessListener(query -> {
-                        allBuildings.clear();
-                        buildingMap.clear();
-                        for (DocumentSnapshot doc : query.getDocuments()) {
-                            Building b = doc.toObject(Building.class);
-                            if (b == null) continue;
-                            if (TextUtils.isEmpty(b.buildingId)) {
-                                b.buildingId = doc.getId();
-                            }
-                            allBuildings.add(b);
-                            buildingMap.put(b.buildingId.trim(), b);
-                        }
-                        if (!TextUtils.isEmpty(selectedBuildingId) && !buildingMap.containsKey(selectedBuildingId.trim())) {
-                            selectedBuildingId = null;
-                        }
-                        refreshAllSections();
-                    });
+            SessionManager sessionManager =
+                    new SessionManager(InvoiceMainActivity.this);
+            boolean isAdmin = sessionManager.isAdmin();
+            String currentUserId = sessionManager.getCurrentUserId();
+            if (TextUtils.isEmpty(currentUserId)) {
+                currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                        ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                        : "";
+            }
 
-            db.collection(FirestoreCollections.ROOMS)
-                    .get()
-                    .addOnSuccessListener(query -> {
-                        allRooms.clear();
-                        roomMap.clear();
-                        for (DocumentSnapshot doc : query.getDocuments()) {
-                            Room r = doc.toObject(Room.class);
-                            if (r == null) continue;
-                            if (TextUtils.isEmpty(r.roomId)) {
-                                r.roomId = doc.getId();
-                            }
-                            allRooms.add(r);
-                            roomMap.put(r.roomId.trim(), r);
-                        }
-                        refreshAllSections();
-                    });
+            if (TextUtils.isEmpty(currentUserId)) {
+                clearAllData();
+                refreshAllSections();
+                return;
+            }
 
-            db.collection(FirestoreCollections.UTILITY_READINGS)
-                    .get()
-                    .addOnSuccessListener(query -> {
-                        allReadings.clear();
-                        for (DocumentSnapshot doc : query.getDocuments()) {
-                            UtilityReading ur = doc.toObject(UtilityReading.class);
-                            if (ur == null) continue;
-                            if (TextUtils.isEmpty(ur.readingId)) {
-                                ur.readingId = doc.getId();
-                            }
-                            allReadings.add(ur);
-                        }
-                        refreshAllSections();
-                    });
+            Query buildingQuery = isAdmin
+                    ? db.collection(FirestoreCollections.BUILDINGS).whereEqualTo("createdBy", currentUserId)
+                    : db.collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
 
-            db.collection(FirestoreCollections.INVOICES)
-                    .get()
-                    .addOnSuccessListener(query -> {
-                        allInvoices.clear();
-                        for (DocumentSnapshot doc : query.getDocuments()) {
-                            Invoice inv = doc.toObject(Invoice.class);
-                            if (inv == null) continue;
-                            if (TextUtils.isEmpty(inv.invoiceId)) {
-                                inv.invoiceId = doc.getId();
+            buildingQuery.get().addOnSuccessListener(query -> {
+                allBuildings.clear();
+                buildingMap.clear();
+                List<String> userBuildingIds = new ArrayList<>();
+
+                for (DocumentSnapshot doc : query.getDocuments()) {
+                    Building b = doc.toObject(Building.class);
+                    if (b == null) continue;
+                    if (TextUtils.isEmpty(b.buildingId)) {
+                        b.buildingId = doc.getId();
+                    }
+                    allBuildings.add(b);
+                    buildingMap.put(b.buildingId.trim(), b);
+                    userBuildingIds.add(b.buildingId.trim());
+                }
+
+                if (!TextUtils.isEmpty(selectedBuildingId) && !buildingMap.containsKey(selectedBuildingId.trim())) {
+                    selectedBuildingId = null;
+                }
+
+                if (userBuildingIds.isEmpty()) {
+                    clearAllData();
+                    refreshAllSections();
+                    return;
+                }
+
+                fetchDependentDataForBuildings(userBuildingIds);
+            }).addOnFailureListener(e -> {
+                clearAllData();
+                refreshAllSections();
+            });
+        }
+
+        private void clearAllData() {
+            allBuildings.clear();
+            buildingMap.clear();
+            allRooms.clear();
+            roomMap.clear();
+            allReadings.clear();
+            allInvoices.clear();
+            allPayments.clear();
+            allMaintenances.clear();
+        }
+
+        private void fetchDependentDataForBuildings(List<String> userBuildingIds) {
+            allRooms.clear();
+            roomMap.clear();
+            allReadings.clear();
+            allInvoices.clear();
+            allPayments.clear();
+            allMaintenances.clear();
+
+            // Chia nhỏ mảng buildingIds tối đa 10 phần tử cho query whereIn
+            List<List<String>> chunks = partitionList(userBuildingIds, 10);
+            int totalChunks = chunks.size();
+
+            AtomicInteger roomsDone = new AtomicInteger(0);
+            for (List<String> chunk : chunks) {
+                db.collection(FirestoreCollections.ROOMS)
+                        .whereIn("buildingId", chunk)
+                        .get()
+                        .addOnSuccessListener(query -> {
+                            for (DocumentSnapshot doc : query.getDocuments()) {
+                                Room r = doc.toObject(Room.class);
+                                if (r == null) continue;
+                                if (TextUtils.isEmpty(r.roomId)) {
+                                    r.roomId = doc.getId();
+                                }
+                                synchronized (allRooms) {
+                                    allRooms.add(r);
+                                    roomMap.put(r.roomId.trim(), r);
+                                }
                             }
-                            allInvoices.add(inv);
-                        }
-                        refreshAllSections();
-                    });
+                            if (roomsDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            if (roomsDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        });
+            }
+
+            AtomicInteger readingsDone = new AtomicInteger(0);
+            for (List<String> chunk : chunks) {
+                db.collection(FirestoreCollections.UTILITY_READINGS)
+                        .whereIn("buildingId", chunk)
+                        .get()
+                        .addOnSuccessListener(query -> {
+                            for (DocumentSnapshot doc : query.getDocuments()) {
+                                UtilityReading ur = doc.toObject(UtilityReading.class);
+                                if (ur == null) continue;
+                                if (TextUtils.isEmpty(ur.readingId)) {
+                                    ur.readingId = doc.getId();
+                                }
+                                synchronized (allReadings) {
+                                    allReadings.add(ur);
+                                }
+                            }
+                            if (readingsDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            if (readingsDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        });
+            }
+
+            AtomicInteger invoicesDone = new AtomicInteger(0);
+            for (List<String> chunk : chunks) {
+                db.collection(FirestoreCollections.INVOICES)
+                        .whereIn("buildingId", chunk)
+                        .get()
+                        .addOnSuccessListener(query -> {
+                            for (DocumentSnapshot doc : query.getDocuments()) {
+                                Invoice inv = doc.toObject(Invoice.class);
+                                if (inv == null) continue;
+                                if (TextUtils.isEmpty(inv.invoiceId)) {
+                                    inv.invoiceId = doc.getId();
+                                }
+                                synchronized (allInvoices) {
+                                    allInvoices.add(inv);
+                                }
+                            }
+                            if (invoicesDone.incrementAndGet() == totalChunks) {
+                                fetchPaymentsForInvoices();
+                                refreshAllSections();
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            if (invoicesDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        });
+            }
+
+            AtomicInteger maintenanceDone = new AtomicInteger(0);
+            for (List<String> chunk : chunks) {
+                db.collection("maintenance")
+                        .whereIn("buildingId", chunk)
+                        .get()
+                        .addOnSuccessListener(query -> {
+                            for (DocumentSnapshot doc : query.getDocuments()) {
+                                Maintenance m = doc.toObject(Maintenance.class);
+                                if (m == null) continue;
+                                if (TextUtils.isEmpty(m.maintenanceId)) {
+                                    m.maintenanceId = doc.getId();
+                                }
+                                synchronized (allMaintenances) {
+                                    allMaintenances.add(m);
+                                }
+                            }
+                            if (maintenanceDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            if (maintenanceDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        });
+            }
+        }
+
+        private void fetchPaymentsForInvoices() {
+            Set<String> validInvoiceIds = new HashSet<>();
+            synchronized (allInvoices) {
+                for (Invoice inv : allInvoices) {
+                    if (inv != null && !TextUtils.isEmpty(inv.invoiceId)) {
+                        validInvoiceIds.add(inv.invoiceId.trim());
+                    }
+                }
+            }
+
+            if (validInvoiceIds.isEmpty()) {
+                allPayments.clear();
+                refreshAllSections();
+                return;
+            }
 
             db.collection(FirestoreCollections.PAYMENTS)
                     .get()
@@ -407,25 +547,20 @@ public class InvoiceMainActivity extends AppCompatActivity {
                             if (TextUtils.isEmpty(p.paymentId)) {
                                 p.paymentId = doc.getId();
                             }
-                            allPayments.add(p);
-                        }
-                        refreshAllSections();
-                    });
-
-            db.collection("maintenance")
-                    .get()
-                    .addOnSuccessListener(query -> {
-                        allMaintenances.clear();
-                        for (DocumentSnapshot doc : query.getDocuments()) {
-                            Maintenance m = doc.toObject(Maintenance.class);
-                            if (m == null) continue;
-                            if (TextUtils.isEmpty(m.maintenanceId)) {
-                                m.maintenanceId = doc.getId();
+                            if (!TextUtils.isEmpty(p.invoiceId) && validInvoiceIds.contains(p.invoiceId.trim())) {
+                                allPayments.add(p);
                             }
-                            allMaintenances.add(m);
                         }
                         refreshAllSections();
                     });
+        }
+
+        private <T> List<List<T>> partitionList(List<T> list, int size) {
+            List<List<T>> partitions = new ArrayList<>();
+            for (int i = 0; i < list.size(); i += size) {
+                partitions.add(list.subList(i, Math.min(i + size, list.size())));
+            }
+            return partitions;
         }
 
         void recordPaymentToFirestore(Invoice invoice, String paymentMethod, String note, String roomLabel) {
@@ -786,7 +921,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
         tvRecordedBadge.setText(recordedOrInvoicedRooms + "/" + totalRoomsInBuilding + " đã chốt");
         invoiceAdapter.setData(filtered, roomMap, readingByRoomMap, buildingMap);
 
-        cardPreviewUnpaidRoom.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
+        cardPreviewUnpaidRoom.setVisibility(View.GONE);
     }
 
     private void refreshCollectionAndPaymentHistory() {

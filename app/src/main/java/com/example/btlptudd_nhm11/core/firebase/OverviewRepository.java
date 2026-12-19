@@ -8,7 +8,9 @@ import com.example.btlptudd_nhm11.core.models.Maintenance;
 import com.example.btlptudd_nhm11.core.models.User;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
@@ -90,8 +92,28 @@ public class OverviewRepository {
     }
 
     public void loadOverview(@NonNull OnOverviewLoadedListener listener) {
-        db.collection(FirestoreCollections.BUILDINGS)
-                .get()
+        String currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                : "";
+        loadOverview(true, currentUserId, listener);
+    }
+
+    public void loadOverview(boolean isAdmin, String currentUserId, @NonNull OnOverviewLoadedListener listener) {
+        if (ValidationUtils.isEmpty(currentUserId)) {
+            listener.onSuccess(new OverviewSummary());
+            return;
+        }
+
+        Query query;
+        if (isAdmin) {
+            query = db.collection(FirestoreCollections.BUILDINGS)
+                    .whereEqualTo("createdBy", currentUserId);
+        } else {
+            query = db.collection(FirestoreCollections.BUILDINGS)
+                    .whereArrayContains("employeeIds", currentUserId);
+        }
+
+        query.get()
                 .addOnSuccessListener(buildingSnap -> {
                     List<Building> buildings = new ArrayList<>();
                     for (QueryDocumentSnapshot doc : buildingSnap) {
@@ -114,7 +136,12 @@ public class OverviewRepository {
                     OverviewSummary summary = new OverviewSummary();
                     summary.buildings.addAll(buildings);
 
-                    // [CẬP NHẬT] Tải trước bảng tra cứu tên khách thuê (tenantId -> fullName) để map cho hóa đơn chưa thu
+                    if (buildings.isEmpty()) {
+                        listener.onSuccess(summary);
+                        return;
+                    }
+
+                    // Tải trước bảng tra cứu tên khách thuê (tenantId -> fullName) để map cho hóa đơn chưa thu
                     Map<String, String> tenantNameMap = new HashMap<>();
                     db.collection(FirestoreCollections.TENANTS)
                             .get()
@@ -132,28 +159,37 @@ public class OverviewRepository {
                                         tenantNameMap.put(tId.trim(), fullName.trim());
                                     }
                                 }
-                                loadStaffAndDetails(buildings, tenantNameMap, summary, listener);
+                                loadStaffAndDetails(isAdmin, currentUserId, buildings, tenantNameMap, summary, listener);
                             })
                             .addOnFailureListener(e ->
-                                    loadStaffAndDetails(buildings, tenantNameMap, summary, listener)
+                                    loadStaffAndDetails(isAdmin, currentUserId, buildings, tenantNameMap, summary, listener)
                             );
                 })
                 .addOnFailureListener(listener::onFailure);
     }
 
     // [CẬP NHẬT] Tách bước tải danh sách nhân sự để truyền kèm tenantNameMap xuống loadBuildingDetails
-    private void loadStaffAndDetails(List<Building> buildings,
+    private void loadStaffAndDetails(boolean isAdmin,
+                                     String currentUserId,
+                                     List<Building> buildings,
                                      Map<String, String> tenantNameMap,
                                      OverviewSummary summary,
                                      OnOverviewLoadedListener listener) {
-        db.collection(FirestoreCollections.USERS)
-                .whereEqualTo("role", "EMP")
-                .get()
+        Query staffQuery;
+        if (isAdmin) {
+            staffQuery = db.collection(FirestoreCollections.USERS)
+                    .whereEqualTo("createdBy", currentUserId);
+        } else {
+            staffQuery = db.collection(FirestoreCollections.USERS)
+                    .whereEqualTo("role", "EMP");
+        }
+
+        staffQuery.get()
                 .addOnSuccessListener(staffSnap -> {
                     List<User> staffList = new ArrayList<>();
                     for (QueryDocumentSnapshot uDoc : staffSnap) {
                         User u = uDoc.toObject(User.class);
-                        if (u != null) {
+                        if (u != null && "EMP".equalsIgnoreCase(u.role)) {
                             u.userId = uDoc.getId();
                             staffList.add(u);
                         }

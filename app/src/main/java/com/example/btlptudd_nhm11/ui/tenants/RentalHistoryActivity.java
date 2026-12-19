@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.AdapterView;
@@ -30,18 +31,24 @@ import com.example.btlptudd_nhm11.core.models.Tenant;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.FormatUtils;
 import com.example.btlptudd_nhm11.core.utils.IntentsKey;
+import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Màn hình Lịch sử thuê phòng (dành cho các hợp đồng đã kết thúc / khách đã trả phòng).
@@ -301,45 +308,94 @@ public class RentalHistoryActivity extends AppCompatActivity {
     private void loadRentalHistoryData() {
         DialogUtils.showLoadingDialog(this, "Đang tải lịch sử thuê phòng...");
 
-        FirebaseHelper.getFirestore()
-                .collection(TenantContractFirestoreRepository.COLLECTION_RENTAL_HISTORIES)
-                .get()
-                .addOnSuccessListener(historyQuery -> {
-                    List<RentalHistory> loadedHistories = new ArrayList<>();
-                    for (QueryDocumentSnapshot doc : historyQuery) {
-                        RentalHistory h = doc.toObject(RentalHistory.class);
-                        if (h == null) continue;
-                        if (h.getHistoryId() == null || h.getHistoryId().trim().isEmpty()) {
-                            h.setHistoryId(doc.getId());
-                        }
-                        loadedHistories.add(h);
-                    }
+        SessionManager sessionManager =
+                new SessionManager(this);
+        boolean isAdmin = sessionManager.isAdmin();
+        String currentUserId = sessionManager.getCurrentUserId();
+        if (TextUtils.isEmpty(currentUserId)) {
+            currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                    ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                    : "";
+        }
 
-                    repository.fetchTenants(null, new BillingFirestoreRepository.DataCallback<List<Tenant>>() {
-                        @Override
-                        public void onSuccess(List<Tenant> tenants) {
-                            DialogUtils.dismissLoadingDialog();
-                            bindDataToUi(tenants != null ? tenants : new ArrayList<>(), loadedHistories);
-                        }
+        if (TextUtils.isEmpty(currentUserId)) {
+            DialogUtils.dismissLoadingDialog();
+            bindDataToUi(new ArrayList<>(), new ArrayList<>());
+            return;
+        }
 
-                        @Override
-                        public void onError(Exception e) {
-                            DialogUtils.dismissLoadingDialog();
-                            bindDataToUi(new ArrayList<>(), loadedHistories);
-                            if (tvEmptyTenants != null) {
-                                tvEmptyTenants.setText("Không tải được danh sách khách thuê: " + e.getMessage());
+        Query buildingQuery = isAdmin
+                ? FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereEqualTo("createdBy", currentUserId)
+                : FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
+
+        buildingQuery.get().addOnSuccessListener(buildingSnap -> {
+            List<String> userBuildingIds = new ArrayList<>();
+            for (DocumentSnapshot doc : buildingSnap.getDocuments()) {
+                userBuildingIds.add(doc.getId());
+            }
+
+            if (userBuildingIds.isEmpty()) {
+                DialogUtils.dismissLoadingDialog();
+                bindDataToUi(new ArrayList<>(), new ArrayList<>());
+                return;
+            }
+
+            List<List<String>> chunks = partitionList(userBuildingIds, 10);
+            List<RentalHistory> loadedHistories = new ArrayList<>();
+            AtomicInteger doneChunks = new AtomicInteger(0);
+
+            for (List<String> chunk : chunks) {
+                FirebaseHelper.getFirestore()
+                        .collection(TenantContractFirestoreRepository.COLLECTION_RENTAL_HISTORIES)
+                        .whereIn("buildingId", chunk)
+                        .get()
+                        .addOnSuccessListener(historyQuery -> {
+                            for (QueryDocumentSnapshot doc : historyQuery) {
+                                RentalHistory h = doc.toObject(RentalHistory.class);
+                                if (h == null) continue;
+                                if (h.getHistoryId() == null || h.getHistoryId().trim().isEmpty()) {
+                                    h.setHistoryId(doc.getId());
+                                }
+                                synchronized (loadedHistories) {
+                                    loadedHistories.add(h);
+                                }
                             }
-                        }
-                    });
-                })
-                .addOnFailureListener(e -> {
-                    DialogUtils.dismissLoadingDialog();
-                    bindDataToUi(new ArrayList<>(), new ArrayList<>());
-                    if (tvEmptyTenants != null) {
-                        tvEmptyTenants.setText("Lỗi tải lịch sử thuê: " + e.getMessage());
-                    }
-                    Toast.makeText(this, "Không thể tải lịch sử thuê phòng", Toast.LENGTH_SHORT).show();
-                });
+
+                            if (doneChunks.incrementAndGet() == chunks.size()) {
+                                repository.fetchTenants(null, new BillingFirestoreRepository.DataCallback<List<Tenant>>() {
+                                    @Override
+                                    public void onSuccess(List<Tenant> tenants) {
+                                        DialogUtils.dismissLoadingDialog();
+                                        bindDataToUi(tenants != null ? tenants : new ArrayList<>(), loadedHistories);
+                                    }
+
+                                    @Override
+                                    public void onError(Exception e) {
+                                        DialogUtils.dismissLoadingDialog();
+                                        bindDataToUi(new ArrayList<>(), loadedHistories);
+                                    }
+                                });
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            if (doneChunks.incrementAndGet() == chunks.size()) {
+                                DialogUtils.dismissLoadingDialog();
+                                bindDataToUi(new ArrayList<>(), loadedHistories);
+                            }
+                        });
+            }
+        }).addOnFailureListener(e -> {
+            DialogUtils.dismissLoadingDialog();
+            bindDataToUi(new ArrayList<>(), new ArrayList<>());
+        });
+    }
+
+    private <T> List<List<T>> partitionList(List<T> list, int size) {
+        List<List<T>> partitions = new ArrayList<>();
+        for (int i = 0; i < list.size(); i += size) {
+            partitions.add(list.subList(i, Math.min(i + size, list.size())));
+        }
+        return partitions;
     }
 
     public void bindDataToUi(@NonNull List<Tenant> tenants, @NonNull List<RentalHistory> histories) {

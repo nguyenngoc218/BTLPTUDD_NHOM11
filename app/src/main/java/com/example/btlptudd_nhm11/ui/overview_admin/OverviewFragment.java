@@ -37,6 +37,7 @@ import com.example.btlptudd_nhm11.ui.statistics.RevenueBarChartView;
 import com.example.btlptudd_nhm11.ui.statistics.StatisticsFragment;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.firebase.auth.FirebaseAuth;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -192,7 +193,14 @@ public class OverviewFragment extends Fragment {
     // Gọi OverviewRepository.loadOverview(...) để tải dữ liệu tổng quan, hiển thị loading và cập nhật giao diện khi thành công
     private void loadData() {
         DialogUtils.showLoadingDialog(requireContext(),"Đang tải tổng quan...");
-        overviewRepository.loadOverview(new OverviewRepository.OnOverviewLoadedListener() {
+        boolean isAdmin = sessionManager.isAdmin();
+        String currentUserId = sessionManager.getCurrentUserId();
+        if (currentUserId == null) {
+            currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                    ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                    : "";
+        }
+        overviewRepository.loadOverview(isAdmin, currentUserId, new OverviewRepository.OnOverviewLoadedListener() {
             @Override
             public void onSuccess(OverviewRepository.OverviewSummary summary) {
                 DialogUtils.dismissLoadingDialog();

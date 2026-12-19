@@ -1,5 +1,6 @@
 package com.example.btlptudd_nhm11.ui.settings;
 
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -22,6 +23,7 @@ import com.example.btlptudd_nhm11.core.firebase.StaffRepository;
 import com.example.btlptudd_nhm11.core.models.User;
 import com.example.btlptudd_nhm11.core.utils.CloudinaryHelper;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
+import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
@@ -122,7 +124,13 @@ public class AddStaffActivity extends AppCompatActivity {
 
     private void loadBuildings() {
         DialogUtils.showLoadingDialog(this, "Đang tải danh sách tòa nhà...");
+        SessionManager sessionManager =
+                new SessionManager(this);
+        String currentUserId = sessionManager.getCurrentUserId();
+        if (currentUserId == null) currentUserId = "";
+
         FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS)
+                .whereEqualTo("createdBy", currentUserId)
                 .get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
                     DialogUtils.dismissLoadingDialog();
@@ -133,8 +141,9 @@ public class AddStaffActivity extends AppCompatActivity {
                     if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
                         for (QueryDocumentSnapshot doc : queryDocumentSnapshots) {
                             String id = doc.getId();
-                            String name = doc.getString("name");
-                            if (name == null || name.isEmpty()) name = "Tòa nhà " + id;
+                            String name = doc.getString("buildingName");
+                            if (name == null || name.isEmpty()) name = doc.getString("name");
+                            if (name == null || name.isEmpty()) name = id;
                             
                             buildingIds.add(id);
                             buildingNames.add(name);
@@ -145,7 +154,19 @@ public class AddStaffActivity extends AppCompatActivity {
                             chip.setTag(id);
                             chip.setChipBackgroundColorResource(R.color.surface);
                             chip.setCheckedIconVisible(true);
-                            chip.setOnCheckedChangeListener((buttonView, isChecked) -> updateSelectedBuildingsCount());
+                            chip.setCheckedIconTint(ColorStateList.valueOf(getResources().getColor(R.color.primary)));
+                            chip.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                                if (isChecked) {
+                                    chip.setTextColor(getResources().getColor(R.color.primary));
+                                    chip.setChipStrokeColor(ColorStateList.valueOf(getResources().getColor(R.color.primary)));
+                                    chip.setChipStrokeWidth(2f * getResources().getDisplayMetrics().density);
+                                } else {
+                                    chip.setTextColor(getResources().getColor(R.color.text_primary));
+                                    chip.setChipStrokeColor(ColorStateList.valueOf(getResources().getColor(R.color.surface_tertiary)));
+                                    chip.setChipStrokeWidth(1f * getResources().getDisplayMetrics().density);
+                                }
+                                updateSelectedBuildingsCount();
+                            });
                             cgBuildings.addView(chip);
                         }
                     } else {
