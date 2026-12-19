@@ -766,42 +766,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
 
         btnAddMaintenanceSv3.setOnClickListener(v -> openMaintenanceReportScreen(null));
 
-        if (bottomNavInvoice != null) {
-            bottomNavInvoice.setSelectedItemId(R.id.nav_invoices);
-
-            bottomNavInvoice.setOnItemSelectedListener(item -> {
-                int itemId = item.getItemId();
-                if (itemId == R.id.nav_invoices) {
-                    return true;
-                }
-
-                boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
-                Intent intent = new Intent(InvoiceMainActivity.this, MainActivity.class);
-                intent.putExtra(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
-                intent.putExtra(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
-                if (!TextUtils.isEmpty(selectedBuildingId)) {
-                    intent.putExtra(IntentsKey.EXTRA_BUILDING_ID, selectedBuildingId);
-                }
-
-                if (itemId == R.id.nav_overview) {
-                    intent.putExtra(EXTRA_TARGET_TAB, "overview");
-                } else if (itemId == R.id.nav_tasks) {
-                    intent.putExtra(EXTRA_TARGET_TAB, "tasks");
-                } else if (itemId == R.id.nav_rooms) {
-                    intent.putExtra(EXTRA_TARGET_TAB, "rooms");
-                } else if (itemId == R.id.nav_statistics) {
-                    intent.putExtra(EXTRA_TARGET_TAB, "statistics");
-                } else if (itemId == R.id.nav_settings) {
-                    intent.putExtra(EXTRA_TARGET_TAB, "settings");
-                } else if (itemId == R.id.nav_account) {
-                    intent.putExtra(EXTRA_TARGET_TAB, "account");
-                }
-
-                startActivity(intent);
-                finish();
-                return true;
-            });
-        }
+        setupBottomNavListener();
     }
 
     @Nullable
@@ -864,13 +829,61 @@ public class InvoiceMainActivity extends AppCompatActivity {
                 .setNegativeButton("Hủy", null)
                 .show();
     }
+    private void setupBottomNavListener() {
+        if (bottomNavInvoice == null) return;
+        bottomNavInvoice.setOnItemSelectedListener(item -> {
+            int itemId = item.getItemId();
+            if (itemId == R.id.nav_invoices) {
+                return true;
+            }
 
+            boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
+            Intent intent = new Intent(InvoiceMainActivity.this, MainActivity.class);
+            intent.putExtra(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
+            intent.putExtra(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
+            if (!TextUtils.isEmpty(selectedBuildingId)) {
+                intent.putExtra(IntentsKey.EXTRA_BUILDING_ID, selectedBuildingId);
+            }
+
+            if (itemId == R.id.nav_overview) {
+                intent.putExtra(EXTRA_TARGET_TAB, "overview");
+            } else if (itemId == R.id.nav_tasks) {
+                intent.putExtra(EXTRA_TARGET_TAB, "tasks");
+            } else if (itemId == R.id.nav_rooms) {
+                intent.putExtra(EXTRA_TARGET_TAB, "rooms");
+            } else if (itemId == R.id.nav_statistics) {
+                intent.putExtra(EXTRA_TARGET_TAB, "statistics");
+            } else if (itemId == R.id.nav_settings) {
+                intent.putExtra(EXTRA_TARGET_TAB, "settings");
+            } else if (itemId == R.id.nav_account) {
+                intent.putExtra(EXTRA_TARGET_TAB, "account");
+            }
+
+            startActivity(intent);
+            finish();
+            return true;
+        });
+    }
+    private void applyBottomNavMenu() {
+        if (bottomNavInvoice == null) return;
+        boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
+        int targetMenuRes = isAdmin ? R.menu.menu_bottom_admin : R.menu.menu_bottom_staff;
+
+        bottomNavInvoice.setOnItemSelectedListener(null);
+        bottomNavInvoice.getMenu().clear();
+        bottomNavInvoice.inflateMenu(targetMenuRes);
+
+        if (bottomNavInvoice.getMenu().findItem(R.id.nav_invoices) != null) {
+            bottomNavInvoice.setSelectedItemId(R.id.nav_invoices);
+        }
+        setupBottomNavListener();
+    }
     private void applyRoleVisibility() {
         boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
         layoutKpiAdminOverview.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
         layoutKpiStaffOperations.setVisibility(isAdmin ? View.GONE : View.VISIBLE);
+        applyBottomNavMenu();
     }
-
     private void refreshAllSections() {
         rebuildReadingMap();
 
