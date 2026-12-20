@@ -35,7 +35,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-
+import com.example.btlptudd_nhm11.core.models.PriceConfig;
 public class MeterBillingActivity extends AppCompatActivity {
 
     public static final String EXTRA_ROOM_ID = IntentsKey.EXTRA_ROOM_ID;
@@ -125,6 +125,9 @@ public class MeterBillingActivity extends AppCompatActivity {
     private double oldWater;
     private double waterPrice;
 
+    private static final int METER_OPEN_DAY = 25;
+    private boolean allowEarlyEntryForAdmin = true;
+    private boolean isMeterWindowOpen = true;
     // Kết quả tính toán hiện tại
     private double lastElecUsed;
     private double lastWaterUsed;
@@ -150,6 +153,10 @@ public class MeterBillingActivity extends AppCompatActivity {
 
     private void readIntentExtras() {
         Intent intent = getIntent();
+        Calendar nowCal = Calendar.getInstance();
+        int currentMonth = nowCal.get(Calendar.MONTH) + 1;
+        int currentYear = nowCal.get(Calendar.YEAR);
+
         if (intent == null) {
             isAdmin = true;
             invoiceId = null;
@@ -160,8 +167,8 @@ public class MeterBillingActivity extends AppCompatActivity {
             contractId = "";
             tenantId = "";
             tenantInfo = "Khách thuê phòng 201";
-            month = 6;
-            year = 2025;
+            month = currentMonth;
+            year = currentYear;
             roomRent = 4500000;
             serviceFee = 200000;
             oldElec = 0;
@@ -209,8 +216,8 @@ public class MeterBillingActivity extends AppCompatActivity {
             tenantInfo = "Khách thuê phòng " + roomName;
         }
 
-        month = intent.getIntExtra(IntentsKey.EXTRA_MONTH, 6);
-        year = intent.getIntExtra(IntentsKey.EXTRA_YEAR, 2025);
+        month = intent.getIntExtra(EXTRA_MONTH, currentMonth);
+        year = intent.getIntExtra(EXTRA_YEAR, currentYear);
 
         roomRent = intent.getDoubleExtra(IntentsKey.EXTRA_ROOM_PRICE,
                 intent.getDoubleExtra("extra_room_rent", 4500000));
@@ -245,10 +252,20 @@ public class MeterBillingActivity extends AppCompatActivity {
                         }
                     }
 
+                    fetchPriceConfigForBuilding();
                     fetchContractAndTenantInfo();
                     fetchPreviousReadingIfNeeded();
                     bindInitialInfo();
                     recalculateAndRender();
+                    applyBillingCycleGate();
+                })
+                .addOnFailureListener(e -> {
+                    fetchPriceConfigForBuilding();
+                    fetchContractAndTenantInfo();
+                    fetchPreviousReadingIfNeeded();
+                    bindInitialInfo();
+                    recalculateAndRender();
+                    applyBillingCycleGate();
                 });
     }
 
@@ -539,16 +556,17 @@ public class MeterBillingActivity extends AppCompatActivity {
 
     private Timestamp buildDefaultDueDate(int billingMonth, int billingYear) {
         Calendar cal = Calendar.getInstance();
-        int nextMonth = (billingMonth == 12) ? Calendar.JANUARY : billingMonth;
-        int nextYear = (billingMonth == 12) ? (billingYear + 1) : billingYear;
-        cal.set(Calendar.YEAR, nextYear);
-        cal.set(Calendar.MONTH, nextMonth);
+        cal.clear();
+        cal.set(Calendar.YEAR, billingYear);
+        cal.set(Calendar.MONTH, Math.max(0, billingMonth - 1));
+        cal.set(Calendar.DAY_OF_MONTH, 1);
+        cal.add(Calendar.MONTH, 1);
         cal.set(Calendar.DAY_OF_MONTH, 5);
         cal.set(Calendar.HOUR_OF_DAY, 23);
         cal.set(Calendar.MINUTE, 59);
         cal.set(Calendar.SECOND, 59);
         cal.set(Calendar.MILLISECOND, 0);
-        return new Timestamp(new Date(cal.getTimeInMillis()));
+        return new Timestamp(cal.getTime());
     }
 
     private void persistBillingToFirestore(double newElecVal, double newWaterVal) {
@@ -664,5 +682,51 @@ public class MeterBillingActivity extends AppCompatActivity {
 
     private String formatVnd(double amount) {
         return nf.format(Math.round(amount)) + " đ";
+    }
+    private void fetchPriceConfigForBuilding() {
+        if (TextUtils.isEmpty(buildingId)) return;
+
+        db.collection(FirestoreCollections.PRICE_CONFIGS)
+                .whereEqualTo("buildingId", buildingId.trim())
+                .limit(1)
+                .get()
+                .addOnSuccessListener(query -> {
+                    if (query == null || query.isEmpty()) return;
+                    PriceConfig cfg = query.getDocuments().get(0).toObject(PriceConfig.class);
+                    if (cfg == null) return;
+
+                    if (cfg.electricityPrice > 0) {
+                        elecPrice = cfg.electricityPrice;
+                    }
+                    if (cfg.waterPrice > 0) {
+                        waterPrice = cfg.waterPrice;
+                    }
+                    bindInitialInfo();
+                    recalculateAndRender();
+                    applyBillingCycleGate();
+                });
+    }
+
+    private boolean isMeterOpeningDay() {
+        int dayOfMonth = Calendar.getInstance().get(Calendar.DAY_OF_MONTH);
+        return dayOfMonth >= METER_OPEN_DAY;
+    }
+
+    private void applyBillingCycleGate() {
+        boolean openByDate = isMeterOpeningDay();
+        isMeterWindowOpen = openByDate || (isAdmin && allowEarlyEntryForAdmin);
+
+        etElectricNewReading.setEnabled(isMeterWindowOpen);
+        etWaterNewReading.setEnabled(isMeterWindowOpen);
+        btnSaveInvoiceBill.setEnabled(isMeterWindowOpen);
+
+        if (!openByDate) {
+            tvBillingRoomStatusBadge.setText("Mở chốt từ ngày " + METER_OPEN_DAY);
+            if (!isMeterWindowOpen) {
+                Toast.makeText(this,
+                        "Chưa đến ngày chốt điện nước (mở từ ngày " + METER_OPEN_DAY + " hàng tháng)",
+                        Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 }
