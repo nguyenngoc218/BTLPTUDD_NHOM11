@@ -13,7 +13,6 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -43,7 +42,6 @@ import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -62,8 +60,6 @@ public class RentalHistoryActivity extends AppCompatActivity {
     private static final String ALL_ROOMS_KEY = "__ALL_ROOMS__";
     private static final String ALL_ROOMS_CHIP_KEY = "__ALL_ROOMS_CHIP__";
     private static final String YEAR_ALL = "ALL";
-    private static final String YEAR_2024 = "2024";
-    private static final String YEAR_2023 = "2023";
 
     private ImageButton btnBackAdminTenants;
     private TextView tvCurrentBuildingLocator;
@@ -108,6 +104,10 @@ public class RentalHistoryActivity extends AppCompatActivity {
     private String initialRoomName;
     private String initialTenantId;
     private boolean isAdmin;
+
+    private int yearCurrent;
+    private int yearPrev1;
+    private int yearPrev2;
 
     private String selectedBuildingKey = ALL_BUILDINGS_KEY;
     private String selectedRoomKey = ALL_ROOMS_KEY;
@@ -174,8 +174,33 @@ public class RentalHistoryActivity extends AppCompatActivity {
         cardEmptyTenants = findViewById(R.id.cardEmptyTenants);
         tvEmptyTenants = findViewById(R.id.tvEmptyTenants);
 
+        updateRecentYearChips();
         enforceBoldOnExistingChips(chipGroupRooms);
         enforceBoldOnExistingChips(chipGroupYears);
+    }
+
+    private void updateRecentYearChips() {
+        int currentYear = Calendar.getInstance(Locale.getDefault()).get(Calendar.YEAR);
+        yearCurrent = currentYear;
+        yearPrev1 = currentYear - 1;
+        yearPrev2 = currentYear - 2;
+
+        Chip chip0 = findViewById(R.id.chipYear2024);
+        Chip chip1 = findViewById(R.id.chipYear2023);
+        Chip chip2 = findViewById(R.id.chipYearPrev);
+
+        if (chip0 != null) {
+            chip0.setText(String.valueOf(yearCurrent));
+            chip0.setTag(String.valueOf(yearCurrent));
+        }
+        if (chip1 != null) {
+            chip1.setText(String.valueOf(yearPrev1));
+            chip1.setTag(String.valueOf(yearPrev1));
+        }
+        if (chip2 != null) {
+            chip2.setText(String.valueOf(yearPrev2));
+            chip2.setTag(String.valueOf(yearPrev2));
+        }
     }
 
     private void setupRecyclerView() {
@@ -242,9 +267,11 @@ public class RentalHistoryActivity extends AppCompatActivity {
             }
             int checkedId = checkedIds.get(0);
             if (checkedId == R.id.chipYear2024) {
-                selectedYearFilter = YEAR_2024;
+                selectedYearFilter = String.valueOf(yearCurrent);
             } else if (checkedId == R.id.chipYear2023) {
-                selectedYearFilter = YEAR_2023;
+                selectedYearFilter = String.valueOf(yearPrev1);
+            } else if (checkedId == R.id.chipYearPrev) {
+                selectedYearFilter = String.valueOf(yearPrev2);
             } else {
                 selectedYearFilter = YEAR_ALL;
             }
@@ -308,9 +335,9 @@ public class RentalHistoryActivity extends AppCompatActivity {
     private void loadRentalHistoryData() {
         DialogUtils.showLoadingDialog(this, "Đang tải lịch sử thuê phòng...");
 
-        SessionManager sessionManager =
-                new SessionManager(this);
-        boolean isAdmin = sessionManager.isAdmin();
+        SessionManager sessionManager = new SessionManager(this);
+        boolean adminRole = sessionManager.isAdmin();
+        isAdmin = adminRole;
         String currentUserId = sessionManager.getCurrentUserId();
         if (TextUtils.isEmpty(currentUserId)) {
             currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
@@ -324,7 +351,7 @@ public class RentalHistoryActivity extends AppCompatActivity {
             return;
         }
 
-        Query buildingQuery = isAdmin
+        Query buildingQuery = adminRole
                 ? FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereEqualTo("createdBy", currentUserId)
                 : FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
 
@@ -439,6 +466,7 @@ public class RentalHistoryActivity extends AppCompatActivity {
         populateBuildingSpinner();
         populateRoomSpinner();
         rebuildRoomChips();
+        updateRecentYearChips();
         selectYearChip(selectedYearFilter);
         updateLocatorHeader();
         applyFilters();
@@ -643,10 +671,12 @@ public class RentalHistoryActivity extends AppCompatActivity {
         isUpdatingChips = true;
         selectedYearFilter = yearKey;
         int targetId = R.id.chipYearAll;
-        if (YEAR_2024.equals(yearKey)) {
+        if (String.valueOf(yearCurrent).equals(yearKey)) {
             targetId = R.id.chipYear2024;
-        } else if (YEAR_2023.equals(yearKey)) {
+        } else if (String.valueOf(yearPrev1).equals(yearKey)) {
             targetId = R.id.chipYear2023;
+        } else if (String.valueOf(yearPrev2).equals(yearKey)) {
+            targetId = R.id.chipYearPrev;
         }
         chipGroupYears.check(targetId);
         updateYearChipVisuals();

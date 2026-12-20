@@ -435,10 +435,14 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
                             }
                         }
 
+                        String bId = !TextUtils.isEmpty(room.buildingId) ? room.buildingId : building.buildingId;
+                        fetchPriceConfigForBuilding(bId);
                         fetchBuildingInfo();
                         fetchContractTenantsAndInvoices();
                     })
                     .addOnFailureListener(e -> {
+                        String bId = !TextUtils.isEmpty(room.buildingId) ? room.buildingId : building.buildingId;
+                        fetchPriceConfigForBuilding(bId);
                         fetchBuildingInfo();
                         fetchContractTenantsAndInvoices();
                     });
@@ -457,9 +461,47 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
                             if (b != null) {
                                 if (TextUtils.isEmpty(b.buildingId)) b.buildingId = bDoc.getId();
                                 building = b;
+                                fetchPriceConfigForBuilding(b.buildingId);
                                 renderAllUi();
                             }
                         }
+                    });
+        }
+
+        private void fetchPriceConfigForBuilding(@Nullable String bId) {
+            if (TextUtils.isEmpty(bId)) return;
+            String targetBuildingId = bId.trim();
+
+            db.collection(FirestoreCollections.PRICE_CONFIGS)
+                    .whereEqualTo("buildingId", targetBuildingId)
+                    .limit(1)
+                    .get()
+                    .addOnSuccessListener(query -> {
+                        if (query == null || query.isEmpty()) return;
+
+                        PriceConfig fetched = query.getDocuments().get(0).toObject(PriceConfig.class);
+                        if (fetched == null) return;
+
+                        priceConfig = fetched;
+
+                        if (isAddTenantMode) {
+                            if (priceConfig.defaultContractMonths > 0) {
+                                Date start = currentContract.startDate != null
+                                        ? currentContract.startDate.toDate()
+                                        : new Date();
+                                currentContract.startDate = new Timestamp(start);
+                                currentContract.endDate = new Timestamp(
+                                        addMonthsToTimestamp(currentContract.startDate, priceConfig.defaultContractMonths));
+                            }
+                            if (room.roomPrice <= 0 && priceConfig.defaultRoomPrice > 0) {
+                                room.roomPrice = priceConfig.defaultRoomPrice;
+                            }
+                            if (room.deposit <= 0 && priceConfig.defaultDeposit > 0) {
+                                room.deposit = priceConfig.defaultDeposit;
+                            }
+                        }
+
+                        renderAllUi();
                     });
         }
 
@@ -1002,7 +1044,11 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
         tvRoomStructureNote.setText("Khép kín");
         tvRoomRentPrice.setText(formatShortMillion(room.roomPrice));
         tvRoomDeposit.setText(formatShortMillion(room.deposit));
-        tvRoomDepositNote.setText(room.deposit > 0 ? "Đã nộp" : "Không cọc");
+        if (isAddTenantMode || !isOccupied) {
+            tvRoomDepositNote.setText(room.deposit > 0 ? "Chưa nộp" : "Không cọc");
+        } else {
+            tvRoomDepositNote.setText(room.deposit > 0 ? "Đã nộp" : "Không cọc");
+        }
 
         tvElectricRate.setText(FormatUtils.formatCurrency(priceConfig.electricityPrice) + "/kWh");
         tvWaterRate.setText(FormatUtils.formatCurrency(priceConfig.waterPrice) + "/m³");

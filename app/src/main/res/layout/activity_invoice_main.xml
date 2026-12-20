@@ -50,7 +50,8 @@
                         android:maxLines="1"
                         android:text="LỊCH SỬ THANH TOÁN  →"
                         android:textColor="@color/primary"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        android:visibility="gone" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSelectBuildingCycle"
@@ -842,7 +843,8 @@
                     style="@style/Widget.CozyKey.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp">
+                    android:layout_marginTop="12dp"
+                    android:visibility="gone">
 
                     <LinearLayout
                         android:layout_width="match_parent"

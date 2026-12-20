@@ -52,10 +52,12 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 
+import java.util.Calendar;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -333,7 +335,11 @@ public class InvoiceMainActivity extends AppCompatActivity {
     }
 
     private class InvoiceDataHelper {
+        private final AtomicInteger syncVersion = new AtomicInteger(0);
+
         void syncAllFromFirestore() {
+            int gen = syncVersion.incrementAndGet();
+
             SessionManager sessionManager =
                     new SessionManager(InvoiceMainActivity.this);
             boolean isAdmin = sessionManager.isAdmin();
@@ -355,6 +361,8 @@ public class InvoiceMainActivity extends AppCompatActivity {
                     : db.collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
 
             buildingQuery.get().addOnSuccessListener(query -> {
+                if (gen != syncVersion.get()) return;
+
                 allBuildings.clear();
                 buildingMap.clear();
                 List<String> userBuildingIds = new ArrayList<>();
@@ -380,8 +388,9 @@ public class InvoiceMainActivity extends AppCompatActivity {
                     return;
                 }
 
-                fetchDependentDataForBuildings(userBuildingIds);
+                fetchDependentDataForBuildings(userBuildingIds, gen);
             }).addOnFailureListener(e -> {
+                if (gen != syncVersion.get()) return;
                 clearAllData();
                 refreshAllSections();
             });
@@ -398,7 +407,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
             allMaintenances.clear();
         }
 
-        private void fetchDependentDataForBuildings(List<String> userBuildingIds) {
+        private void fetchDependentDataForBuildings(List<String> userBuildingIds, int gen) {
             allRooms.clear();
             roomMap.clear();
             allReadings.clear();
@@ -416,6 +425,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
                         .whereIn("buildingId", chunk)
                         .get()
                         .addOnSuccessListener(query -> {
+                            if (gen != syncVersion.get()) return;
                             for (DocumentSnapshot doc : query.getDocuments()) {
                                 Room r = doc.toObject(Room.class);
                                 if (r == null) continue;
@@ -432,6 +442,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
                             }
                         })
                         .addOnFailureListener(e -> {
+                            if (gen != syncVersion.get()) return;
                             if (roomsDone.incrementAndGet() == totalChunks) {
                                 refreshAllSections();
                             }
@@ -444,6 +455,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
                         .whereIn("buildingId", chunk)
                         .get()
                         .addOnSuccessListener(query -> {
+                            if (gen != syncVersion.get()) return;
                             for (DocumentSnapshot doc : query.getDocuments()) {
                                 UtilityReading ur = doc.toObject(UtilityReading.class);
                                 if (ur == null) continue;
@@ -459,6 +471,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
                             }
                         })
                         .addOnFailureListener(e -> {
+                            if (gen != syncVersion.get()) return;
                             if (readingsDone.incrementAndGet() == totalChunks) {
                                 refreshAllSections();
                             }
@@ -471,6 +484,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
                         .whereIn("buildingId", chunk)
                         .get()
                         .addOnSuccessListener(query -> {
+                            if (gen != syncVersion.get()) return;
                             for (DocumentSnapshot doc : query.getDocuments()) {
                                 Invoice inv = doc.toObject(Invoice.class);
                                 if (inv == null) continue;
@@ -482,11 +496,12 @@ public class InvoiceMainActivity extends AppCompatActivity {
                                 }
                             }
                             if (invoicesDone.incrementAndGet() == totalChunks) {
-                                fetchPaymentsForInvoices();
+                                fetchPaymentsForInvoices(gen);
                                 refreshAllSections();
                             }
                         })
                         .addOnFailureListener(e -> {
+                            if (gen != syncVersion.get()) return;
                             if (invoicesDone.incrementAndGet() == totalChunks) {
                                 refreshAllSections();
                             }
@@ -499,6 +514,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
                         .whereIn("buildingId", chunk)
                         .get()
                         .addOnSuccessListener(query -> {
+                            if (gen != syncVersion.get()) return;
                             for (DocumentSnapshot doc : query.getDocuments()) {
                                 Maintenance m = doc.toObject(Maintenance.class);
                                 if (m == null) continue;
@@ -514,6 +530,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
                             }
                         })
                         .addOnFailureListener(e -> {
+                            if (gen != syncVersion.get()) return;
                             if (maintenanceDone.incrementAndGet() == totalChunks) {
                                 refreshAllSections();
                             }
@@ -521,7 +538,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
             }
         }
 
-        private void fetchPaymentsForInvoices() {
+        private void fetchPaymentsForInvoices(int gen) {
             Set<String> validInvoiceIds = new HashSet<>();
             synchronized (allInvoices) {
                 for (Invoice inv : allInvoices) {
@@ -540,6 +557,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
             db.collection(FirestoreCollections.PAYMENTS)
                     .get()
                     .addOnSuccessListener(query -> {
+                        if (gen != syncVersion.get()) return;
                         allPayments.clear();
                         for (DocumentSnapshot doc : query.getDocuments()) {
                             Payment p = doc.toObject(Payment.class);
@@ -917,17 +935,23 @@ public class InvoiceMainActivity extends AppCompatActivity {
     }
 
     private void refreshInvoicesSection() {
-        List<Invoice> filtered = new ArrayList<>();
+        Map<String, Invoice> uniqueInvoices = new LinkedHashMap<>();
 
         for (Invoice inv : allInvoices) {
+            if (inv == null) continue;
             if (!matchesBuilding(inv.buildingId, inv.roomId)) continue;
 
             boolean isPaid = "PAID".equalsIgnoreCase(inv.status);
             if (filterUnpaid && isPaid) continue;
             if (filterPaid && !isPaid) continue;
 
-            filtered.add(inv);
+            String key = !TextUtils.isEmpty(inv.invoiceId)
+                    ? inv.invoiceId.trim()
+                    : (safeText(inv.buildingId) + "_" + safeText(inv.roomId) + "_" + inv.month + "_" + inv.year);
+            uniqueInvoices.put(key, inv);
         }
+
+        List<Invoice> filtered = new ArrayList<>(uniqueInvoices.values());
 
         int totalRoomsInBuilding = countRoomsInSelectedBuilding();
         int recordedOrInvoicedRooms = countRecordedOrInvoicedRooms();
@@ -1161,10 +1185,20 @@ public class InvoiceMainActivity extends AppCompatActivity {
                                                 @Nullable String invoiceId) {
         if (room == null) return;
 
-        int targetMonth = reading != null && reading.month > 0 ? reading.month : 6;
-        int targetYear = reading != null && reading.year > 0 ? reading.year : 2025;
+        Calendar now = Calendar.getInstance();
+        int currentMonth = now.get(Calendar.MONTH) + 1;
+        int currentYear = now.get(Calendar.YEAR);
+        int dayOfMonth = now.get(Calendar.DAY_OF_MONTH);
 
         boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
+        if (dayOfMonth < 25 && !isAdmin && TextUtils.isEmpty(invoiceId)) {
+            showFeedback("Chưa đến ngày chốt điện nước (mở từ ngày 25 hàng tháng)");
+            return;
+        }
+
+        int targetMonth = reading != null && reading.month > 0 ? reading.month : currentMonth;
+        int targetYear = reading != null && reading.year > 0 ? reading.year : currentYear;
+
         Intent intent = new Intent(this, MeterBillingActivity.class);
         intent.putExtra(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
         intent.putExtra(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
@@ -1186,17 +1220,19 @@ public class InvoiceMainActivity extends AppCompatActivity {
             intent.putExtra(IntentsKey.EXTRA_READING_ID, reading.readingId);
             intent.putExtra(MeterBillingActivity.EXTRA_OLD_ELEC, reading.oldElectricIndex);
             intent.putExtra(MeterBillingActivity.EXTRA_NEW_ELEC, reading.newElectricIndex);
-            intent.putExtra(MeterBillingActivity.EXTRA_ELEC_PRICE,
-                    reading.electricityPrice > 0 ? reading.electricityPrice : 3800);
+            if (reading.electricityPrice > 0) {
+                intent.putExtra(MeterBillingActivity.EXTRA_ELEC_PRICE, reading.electricityPrice);
+            }
             intent.putExtra(MeterBillingActivity.EXTRA_OLD_WATER, reading.oldWaterIndex);
             intent.putExtra(MeterBillingActivity.EXTRA_NEW_WATER, reading.newWaterIndex);
-            intent.putExtra(MeterBillingActivity.EXTRA_WATER_PRICE,
-                    reading.waterPrice > 0 ? reading.waterPrice : 25000);
+            if (reading.waterPrice > 0) {
+                intent.putExtra(MeterBillingActivity.EXTRA_WATER_PRICE, reading.waterPrice);
+            }
         } else {
             intent.putExtra(MeterBillingActivity.EXTRA_OLD_ELEC, 0.0);
-            intent.putExtra(MeterBillingActivity.EXTRA_ELEC_PRICE, 3800.0);
+            intent.putExtra(MeterBillingActivity.EXTRA_NEW_ELEC, 0.0);
             intent.putExtra(MeterBillingActivity.EXTRA_OLD_WATER, 0.0);
-            intent.putExtra(MeterBillingActivity.EXTRA_WATER_PRICE, 25000.0);
+            intent.putExtra(MeterBillingActivity.EXTRA_NEW_WATER, 0.0);
         }
 
         meterBillingLauncher.launch(intent);
