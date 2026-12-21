@@ -909,9 +909,20 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
                                                double newRentPrice,
                                                String extensionNote,
                                                @NonNull Runnable onExtendedCallback) {
-            Date newEnd = parseDateOrDefault(newEndDateStr, addMonthsToTimestamp(currentContract.endDate, monthsToAdd));
-            Timestamp newEndTs = new Timestamp(newEnd);
-            double finalRent = newRentPrice > 0 ? newRentPrice : room.roomPrice;
+            if (newRentPrice <= 0) {
+                Toast.makeText(RoomTenantDetailActivity.this,
+                        "Tiền phòng gia hạn phải lớn hơn 0", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            Date parsedEnd = parseDateStrict(newEndDateStr);
+            String dateErr = validateExtensionEndDate(parsedEnd);
+            if (dateErr != null) {
+                Toast.makeText(RoomTenantDetailActivity.this, dateErr, Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            Timestamp newEndTs = new Timestamp(parsedEnd);
             String updatedNote = handoverNote;
             if (!ValidationUtils.isEmpty(extensionNote)) {
                 updatedNote = ValidationUtils.isEmpty(updatedNote)
@@ -923,31 +934,31 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
 
             WriteBatch batch = db.batch();
             Timestamp now = Timestamp.now();
+            String finalNote = updatedNote;
 
             if (!TextUtils.isEmpty(currentContract.contractId)) {
                 Map<String, Object> contractUpdates = new HashMap<>();
                 contractUpdates.put("endDate", newEndTs);
-                contractUpdates.put("roomPrice", finalRent);
+                contractUpdates.put("roomPrice", newRentPrice);
                 contractUpdates.put("status", TenantContractFirestoreRepository.STATUS_ACTIVE);
                 contractUpdates.put("updatedAt", now);
                 batch.update(db.collection(FirestoreCollections.CONTRACTS).document(currentContract.contractId), contractUpdates);
             }
 
-            if (!TextUtils.isEmpty(room.roomId) && finalRent > 0) {
+            if (!TextUtils.isEmpty(room.roomId)) {
                 Map<String, Object> roomUpdates = new HashMap<>();
-                roomUpdates.put("roomPrice", finalRent);
+                roomUpdates.put("roomPrice", newRentPrice);
                 roomUpdates.put("updatedAt", now);
                 batch.update(db.collection(FirestoreCollections.ROOMS).document(room.roomId), roomUpdates);
             }
 
-            String finalNote = updatedNote;
             batch.commit()
                     .addOnSuccessListener(unused -> {
                         DialogUtils.dismissLoadingDialog();
                         currentContract.endDate = newEndTs;
                         currentContract.status = TenantContractFirestoreRepository.STATUS_ACTIVE;
-                        currentContract.roomPrice = finalRent;
-                        room.roomPrice = finalRent;
+                        currentContract.roomPrice = newRentPrice;
+                        room.roomPrice = newRentPrice;
                         room.status = STATUS_OCCUPIED;
                         handoverNote = finalNote;
                         isAddTenantMode = false;
@@ -1667,7 +1678,15 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
                 new DatePickerDialog(
                         this,
                         (view, year, month, dayOfMonth) -> {
-                            projectedEndHolder[0] = String.format(Locale.getDefault(), "%02d/%02d/%04d", dayOfMonth, month + 1, year);
+                            String candidateDate = String.format(
+                                    Locale.getDefault(), "%02d/%02d/%04d", dayOfMonth, month + 1, year);
+                            Date picked = parseDateStrict(candidateDate);
+                            String err = validateExtensionEndDate(picked);
+                            if (err != null) {
+                                Toast.makeText(this, err, Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            projectedEndHolder[0] = candidateDate;
                             if (tvProjectedEnd != null) {
                                 tvProjectedEnd.setText(projectedEndHolder[0]);
                             }
@@ -1687,22 +1706,47 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
         }
         if (btnConfirm != null) {
             btnConfirm.setOnClickListener(v -> {
-                double parsedRent = room.roomPrice;
+                String extNote = etNote != null ? etNote.getText().toString().trim() : "";
+                double parsedRent = -1;
+
                 if (etNewRent != null) {
                     String digits = etNewRent.getText().toString().replaceAll("[^\\d]", "");
-                    if (!TextUtils.isEmpty(digits)) {
-                        try {
-                            parsedRent = Double.parseDouble(digits);
-                        } catch (NumberFormatException ignored) {
-                        }
+                    if (TextUtils.isEmpty(digits)) {
+                        etNewRent.setError("Vui lòng nhập tiền phòng gia hạn");
+                        etNewRent.requestFocus();
+                        return;
+                    }
+                    try {
+                        parsedRent = Double.parseDouble(digits);
+                    } catch (NumberFormatException e) {
+                        etNewRent.setError("Tiền phòng không hợp lệ");
+                        etNewRent.requestFocus();
+                        return;
                     }
                 }
-                String extNote = etNote != null ? etNote.getText().toString().trim() : "";
 
+                if (parsedRent <= 0) {
+                    if (etNewRent != null) {
+                        etNewRent.setError("Tiền phòng phải lớn hơn 0");
+                        etNewRent.requestFocus();
+                    } else {
+                        Toast.makeText(this, "Tiền phòng phải lớn hơn 0", Toast.LENGTH_SHORT).show();
+                    }
+                    return;
+                }
+
+                Date parsedEnd = parseDateStrict(projectedEndHolder[0]);
+                String dateErr = validateExtensionEndDate(parsedEnd);
+                if (dateErr != null) {
+                    Toast.makeText(this, dateErr, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                final double finalRentToApply = parsedRent;
                 dataHelper.applyContractExtensionToFirestore(
                         selectedMonths[0],
                         projectedEndHolder[0],
-                        parsedRent,
+                        finalRentToApply,
                         extNote,
                         () -> {
                             renderAllUi();
@@ -1793,6 +1837,45 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
                     .replaceAll("\\.?0+M$", "M");
         }
         return FormatUtils.formatCurrency(amount);
+    }
+    @Nullable
+    private Date parseDateStrict(@Nullable String dateStr) {
+        if (ValidationUtils.isEmpty(dateStr)) return null;
+        SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", new Locale("vi", "VN"));
+        sdf.setLenient(false);
+        try {
+            return sdf.parse(dateStr.trim());
+        } catch (ParseException e) {
+            return null;
+        }
+    }
+    private Date startOfDay(@NonNull Date date) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(date);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return cal.getTime();
+    }
+
+    @Nullable
+    private String validateExtensionEndDate(@Nullable Date newEnd) {
+        if (newEnd == null) {
+            return "Ngày kết thúc gia hạn không hợp lệ (dd/MM/yyyy)";
+        }
+
+        Date newEndDay = startOfDay(newEnd);
+        Date baseEnd = currentContract.endDate != null ? startOfDay(currentContract.endDate.toDate()) : null;
+        Date baseStart = currentContract.startDate != null ? startOfDay(currentContract.startDate.toDate()) : null;
+
+        if (baseStart != null && baseEnd != null && baseEnd.before(baseStart)) {
+            return "Hợp đồng hiện tại đang lệch ngày (kết thúc trước ngày bắt đầu)";
+        }
+        if (baseEnd != null && !newEndDay.after(baseEnd)) {
+            return "Ngày kết thúc mới phải sau ngày kết thúc hiện tại (" + formatDate(baseEnd) + ")";
+        }
+        return null;
     }
 
     private String safeText(@Nullable String s) {

@@ -570,6 +570,10 @@ public class InvoiceMainActivity extends AppCompatActivity {
                             }
                         }
                         refreshAllSections();
+                    })
+                    .addOnFailureListener(e -> {
+                        if (gen != syncVersion.get()) return;
+                        refreshAllSections();
                     });
         }
 
@@ -621,9 +625,15 @@ public class InvoiceMainActivity extends AppCompatActivity {
 
     private void rebuildReadingMap() {
         readingByRoomMap.clear();
+        Map<String, Integer> bestPeriodByRoom = new HashMap<>();
         for (UtilityReading ur : allReadings) {
-            if (!TextUtils.isEmpty(ur.roomId)) {
-                readingByRoomMap.put(ur.roomId.trim(), ur);
+            if (ur == null || TextUtils.isEmpty(ur.roomId)) continue;
+            String key = ur.roomId.trim();
+            int periodKey = ur.year * 100 + ur.month;
+            Integer prevKey = bestPeriodByRoom.get(key);
+            if (prevKey == null || periodKey >= prevKey) {
+                bestPeriodByRoom.put(key, periodKey);
+                readingByRoomMap.put(key, ur);
             }
         }
     }
@@ -1250,7 +1260,41 @@ public class InvoiceMainActivity extends AppCompatActivity {
             room.roomPrice = invoice.roomAmount;
         }
         UtilityReading reading = invoice.roomId != null ? readingByRoomMap.get(invoice.roomId.trim()) : null;
-        openMeterBillingScreenInternal(room, reading, invoice.invoiceId);
+        Calendar now = Calendar.getInstance();
+        int targetMonth = invoice.month > 0 ? invoice.month : (now.get(Calendar.MONTH) + 1);
+        int targetYear = invoice.year > 0 ? invoice.year : now.get(Calendar.YEAR);
+
+        boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
+        Intent intent = new Intent(this, MeterBillingActivity.class);
+        intent.putExtra(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
+        intent.putExtra(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
+        intent.putExtra(IntentsKey.EXTRA_ROOM_ID, room.roomId);
+        intent.putExtra(IntentsKey.EXTRA_ROOM_NAME, room.roomName);
+        intent.putExtra(IntentsKey.EXTRA_FLOOR_NUMBER, room.floor);
+        intent.putExtra(IntentsKey.EXTRA_BUILDING_ID, room.buildingId);
+        intent.putExtra(IntentsKey.EXTRA_ROOM_PRICE, invoice.roomAmount > 0 ? invoice.roomAmount : room.roomPrice);
+        intent.putExtra(MeterBillingActivity.EXTRA_SERVICE_FEE, invoice.serviceFee);
+        intent.putExtra(IntentsKey.EXTRA_MONTH, targetMonth);
+        intent.putExtra(IntentsKey.EXTRA_YEAR, targetYear);
+        intent.putExtra(IntentsKey.EXTRA_MONTH_YEAR,
+                String.format(Locale.getDefault(), "%02d/%d", targetMonth, targetYear));
+        intent.putExtra(IntentsKey.EXTRA_SOURCE_SCREEN, "InvoiceMainActivity");
+        intent.putExtra(IntentsKey.EXTRA_INVOICE_ID, invoice.invoiceId);
+
+        if (reading != null) {
+            intent.putExtra(IntentsKey.EXTRA_READING_ID, reading.readingId);
+            intent.putExtra(MeterBillingActivity.EXTRA_OLD_ELEC, reading.oldElectricIndex);
+            intent.putExtra(MeterBillingActivity.EXTRA_NEW_ELEC, reading.newElectricIndex);
+            if (reading.electricityPrice > 0) {
+                intent.putExtra(MeterBillingActivity.EXTRA_ELEC_PRICE, reading.electricityPrice);
+            }
+            intent.putExtra(MeterBillingActivity.EXTRA_OLD_WATER, reading.oldWaterIndex);
+            intent.putExtra(MeterBillingActivity.EXTRA_NEW_WATER, reading.newWaterIndex);
+            if (reading.waterPrice > 0) {
+                intent.putExtra(MeterBillingActivity.EXTRA_WATER_PRICE, reading.waterPrice);
+            }
+        }
+        meterBillingLauncher.launch(intent);
     }
 
     private void openInvoiceDetailDialog(Invoice invoice) {
