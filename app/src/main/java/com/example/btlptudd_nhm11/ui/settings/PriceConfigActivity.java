@@ -36,7 +36,6 @@ import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.Query;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -254,9 +253,7 @@ public class PriceConfigActivity extends AppCompatActivity {
     }
 
     private void loadBuildingsList() {
-        SessionManager sessionManager =
-                new SessionManager(this);
-        boolean isAdmin = sessionManager.isAdmin();
+        SessionManager sessionManager = new SessionManager(this);
         String currentUserId = sessionManager.getCurrentUserId();
         if (TextUtils.isEmpty(currentUserId)) {
             currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
@@ -270,11 +267,10 @@ public class PriceConfigActivity extends AppCompatActivity {
             return;
         }
 
-        Query query = isAdmin
-                ? FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereEqualTo("createdBy", currentUserId)
-                : FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
-
-        query.get()
+        // Tải tòa nhà thuộc về Admin hiện tại (createdBy == currentUserId)
+        FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS)
+                .whereEqualTo("createdBy", currentUserId)
+                .get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
                     List<String> buildingNames = new ArrayList<>();
                     buildingIdsCache.clear();
@@ -341,6 +337,7 @@ public class PriceConfigActivity extends AppCompatActivity {
             }
         }
         if (tvBuildingWarning != null) {
+            tvBuildingWarning.setText("Tài khoản chưa có tòa nhà nào. Vui lòng tạo tòa nhà trước khi cấu hình giá.");
             tvBuildingWarning.setVisibility(enabled ? View.GONE : View.VISIBLE);
         }
     }

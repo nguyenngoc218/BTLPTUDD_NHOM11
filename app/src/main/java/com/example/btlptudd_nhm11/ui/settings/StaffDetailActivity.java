@@ -19,6 +19,7 @@ import com.example.btlptudd_nhm11.core.firebase.StaffRepository;
 import com.example.btlptudd_nhm11.core.models.User;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
+import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.firebase.auth.FirebaseAuth;
@@ -267,22 +268,32 @@ public class StaffDetailActivity extends AppCompatActivity {
     private void saveStaffInfo() {
         if (currentUser == null) return;
 
-        String name = etName.getText().toString().trim();
+        String rawName = etName.getText().toString();
         String phone = etPhone.getText().toString().trim();
         String cccd = etCccd.getText().toString().trim();
         String address = etAddress.getText().toString().trim();
         List<String> selectedBldgs = getSelectedBuildingIds();
 
         // Validate
-        if (name.isEmpty() || phone.isEmpty() || cccd.isEmpty()) {
+        if (ValidationUtils.isEmpty(rawName) || ValidationUtils.isEmpty(phone) || ValidationUtils.isEmpty(cccd)) {
             Toast.makeText(this, "Vui lòng nhập đầy đủ các trường bắt buộc (*)", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (phone.length() != 10 || !phone.startsWith("0")) {
-            etPhone.setError("SĐT không hợp lệ");
+
+        String name = ValidationUtils.capitalizeName(rawName);
+
+        if (!ValidationUtils.isValidPhone(phone)) {
+            etPhone.setError("SĐT không hợp lệ (Bắt đầu bằng 0, gồm 10 số)");
             etPhone.requestFocus();
             return;
         }
+
+        if (!ValidationUtils.isValidCCCD(cccd)) {
+            etCccd.setError("Số CCCD phải bao gồm đúng 12 chữ số");
+            etCccd.requestFocus();
+            return;
+        }
+
         if (selectedBldgs.isEmpty()) {
             Toast.makeText(this, "Phải chọn ít nhất 1 tòa nhà phân công", Toast.LENGTH_SHORT).show();
             return;
@@ -295,20 +306,29 @@ public class StaffDetailActivity extends AppCompatActivity {
         currentUser.assignedBuildingIds = selectedBldgs;
         currentUser.isActive = isCurrentlyActive;
 
-        DialogUtils.showLoadingDialog(this, "Đang lưu thay đổi...");
-        repository.updateStaff(currentUser, new StaffRepository.AuthActionCallback() {
-            @Override
-            public void onSuccess() {
+        DialogUtils.showLoadingDialog(this, "Đang kiểm tra thông tin...");
+        repository.checkDuplicatePhoneAndCccd(phone, cccd, currentUser.userId, (isDuplicate, errorMessage) -> {
+            if (isDuplicate) {
                 DialogUtils.dismissLoadingDialog();
-                Toast.makeText(StaffDetailActivity.this, "Cập nhật thành công!", Toast.LENGTH_SHORT).show();
-                finish();
+                Toast.makeText(StaffDetailActivity.this, errorMessage, Toast.LENGTH_LONG).show();
+                return;
             }
 
-            @Override
-            public void onError(String message) {
-                DialogUtils.dismissLoadingDialog();
-                Toast.makeText(StaffDetailActivity.this, message, Toast.LENGTH_LONG).show();
-            }
+            DialogUtils.showLoadingDialog(StaffDetailActivity.this, "Đang lưu thay đổi...");
+            repository.updateStaff(currentUser, new StaffRepository.AuthActionCallback() {
+                @Override
+                public void onSuccess() {
+                    DialogUtils.dismissLoadingDialog();
+                    Toast.makeText(StaffDetailActivity.this, "Cập nhật thành công!", Toast.LENGTH_SHORT).show();
+                    finish();
+                }
+
+                @Override
+                public void onError(String message) {
+                    DialogUtils.dismissLoadingDialog();
+                    Toast.makeText(StaffDetailActivity.this, message, Toast.LENGTH_LONG).show();
+                }
+            });
         });
     }
 }

@@ -24,6 +24,7 @@ import com.example.btlptudd_nhm11.core.models.User;
 import com.example.btlptudd_nhm11.core.utils.CloudinaryHelper;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
+import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
@@ -31,6 +32,7 @@ import com.google.firebase.firestore.QueryDocumentSnapshot;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class AddStaffActivity extends AppCompatActivity {
 
@@ -196,28 +198,48 @@ public class AddStaffActivity extends AppCompatActivity {
     }
 
     private void processSave() {
-        String name = etName.getText().toString().trim();
+        String rawName = etName.getText().toString();
         String phone = etPhone.getText().toString().trim();
-        String email = etEmail.getText().toString().trim();
+        String rawEmail = etEmail.getText().toString();
         String password = etPassword.getText().toString().trim();
         String cccd = etCccd.getText().toString().trim();
         List<String> selectedBldgs = getSelectedBuildingIds();
 
         // Validate
-        if (name.isEmpty() || phone.isEmpty() || email.isEmpty() || password.isEmpty() || cccd.isEmpty()) {
+        if (ValidationUtils.isEmpty(rawName) || ValidationUtils.isEmpty(phone)
+                || ValidationUtils.isEmpty(rawEmail) || ValidationUtils.isEmpty(password)
+                || ValidationUtils.isEmpty(cccd)) {
             Toast.makeText(this, "Vui lòng nhập đầy đủ các trường bắt buộc (*)", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (phone.length() != 10 || !phone.startsWith("0")) {
-            etPhone.setError("SĐT không hợp lệ");
+
+        String name = ValidationUtils.capitalizeName(rawName);
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+
+        if (!ValidationUtils.isValidPhone(phone)) {
+            etPhone.setError("SĐT không hợp lệ (Bắt đầu bằng 0, gồm 10 số)");
             etPhone.requestFocus();
             return;
         }
+
+        if (!ValidationUtils.isValidEmail(email)) {
+            etEmail.setError("Email không đúng định dạng");
+            etEmail.requestFocus();
+            return;
+        }
+
+        if (!ValidationUtils.isValidCCCD(cccd)) {
+            etCccd.setError("Số CCCD phải bao gồm đúng 12 chữ số");
+            etCccd.requestFocus();
+            return;
+        }
+
         if (password.length() < 6) {
             etPassword.setError("Mật khẩu tối thiểu 6 ký tự");
             etPassword.requestFocus();
             return;
         }
+
         if (selectedBldgs.isEmpty()) {
             Toast.makeText(this, "Phải chọn ít nhất 1 tòa nhà phân công", Toast.LENGTH_SHORT).show();
             return;
@@ -231,31 +253,41 @@ public class AddStaffActivity extends AppCompatActivity {
         newUser.assignedBuildingIds = selectedBldgs;
         newUser.note = "Nhân viên vận hành";
 
-        DialogUtils.showLoadingDialog(this, "Đang tạo tài khoản...");
+        DialogUtils.showLoadingDialog(this, "Đang kiểm tra thông tin...");
 
-        if (selectedAvatarUri != null) {
-            CloudinaryHelper.initCloudinary(getApplicationContext());
-            File compressedFile = CloudinaryHelper.compressImage(this, selectedAvatarUri);
-            if (compressedFile != null) {
-                CloudinaryHelper.uploadImage(compressedFile.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
-                    @Override
-                    public void onSuccess(String imageUrl) {
-                        newUser.avatarUrl = imageUrl;
-                        createAuthUser(newUser, password);
-                    }
+        repository.checkDuplicatePhoneAndCccd(phone, cccd, null, (isDuplicate, errorMessage) -> {
+            if (isDuplicate) {
+                DialogUtils.dismissLoadingDialog();
+                Toast.makeText(AddStaffActivity.this, errorMessage, Toast.LENGTH_LONG).show();
+                return;
+            }
 
-                    @Override
-                    public void onError(String errorMessage) {
-                        DialogUtils.dismissLoadingDialog();
-                        Toast.makeText(AddStaffActivity.this, "Lỗi tải ảnh: " + errorMessage, Toast.LENGTH_LONG).show();
-                    }
-                });
+            DialogUtils.showLoadingDialog(AddStaffActivity.this, "Đang tạo tài khoản...");
+
+            if (selectedAvatarUri != null) {
+                CloudinaryHelper.initCloudinary(getApplicationContext());
+                File compressedFile = CloudinaryHelper.compressImage(AddStaffActivity.this, selectedAvatarUri);
+                if (compressedFile != null) {
+                    CloudinaryHelper.uploadImage(compressedFile.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
+                        @Override
+                        public void onSuccess(String imageUrl) {
+                            newUser.avatarUrl = imageUrl;
+                            createAuthUser(newUser, password);
+                        }
+
+                        @Override
+                        public void onError(String errorMessage) {
+                            DialogUtils.dismissLoadingDialog();
+                            Toast.makeText(AddStaffActivity.this, "Lỗi tải ảnh: " + errorMessage, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                } else {
+                    createAuthUser(newUser, password);
+                }
             } else {
                 createAuthUser(newUser, password);
             }
-        } else {
-            createAuthUser(newUser, password);
-        }
+        });
     }
 
     private void createAuthUser(User user, String password) {

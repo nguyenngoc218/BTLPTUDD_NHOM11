@@ -14,6 +14,10 @@ public class SessionManager {
     private static final String KEY_FULL_NAME = "full_name";
     private static final String KEY_ROLE = "role";
     private static final String KEY_IS_LOGGED_IN = "is_logged_in";
+    private static final String KEY_REMEMBER_ME = "remember_me";
+
+    // Cờ tĩnh trên RAM để nhận biết phiên hoạt động trong cùng tiến trình (chưa bị tắt hẳn app)
+    private static boolean isSessionActiveInProcess = false;
 
     private SharedPreferences prefs;
     private SharedPreferences.Editor editor;
@@ -21,6 +25,23 @@ public class SessionManager {
     public SessionManager(Context context) {
         prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
         editor = prefs.edit();
+    }
+
+    public static void markSessionActiveInProcess(boolean active) {
+        isSessionActiveInProcess = active;
+    }
+
+    public static boolean isSessionActiveInProcess() {
+        return isSessionActiveInProcess;
+    }
+
+    public void setRememberMe(boolean remember) {
+        editor.putBoolean(KEY_REMEMBER_ME, remember);
+        editor.apply();
+    }
+
+    public boolean isRememberMe() {
+        return prefs.getBoolean(KEY_REMEMBER_ME, false);
     }
 
     public void saveSession(String userId, String fullName, String role) {
@@ -58,6 +79,7 @@ public class SessionManager {
     public void clearSession() {
         editor.clear();
         editor.apply();
+        isSessionActiveInProcess = false;
     }
 
     // Tiện ích đăng xuất kết hợp Firebase Auth & Google Sign-In
