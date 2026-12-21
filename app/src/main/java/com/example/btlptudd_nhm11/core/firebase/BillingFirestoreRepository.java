@@ -50,6 +50,8 @@ public class BillingFirestoreRepository {
         public List<ServiceItem> activeServices = new ArrayList<>();
         public double totalServiceFee;
         @Nullable
+        public String effectiveBuildingId;
+        @Nullable
         public String activeContractId;
         @Nullable
         public String activeTenantId;
@@ -114,8 +116,9 @@ public class BillingFirestoreRepository {
                         bundle.activeContractId = room.currentContractId;
                     }
                     String effectiveBuildingId = !TextUtils.isEmpty(buildingId)
-                            ? buildingId
-                            : (room != null ? room.buildingId : "");
+                            ? buildingId.trim()
+                            : (room != null && !TextUtils.isEmpty(room.buildingId) ? room.buildingId.trim() : "");
+                    bundle.effectiveBuildingId = effectiveBuildingId;
 
                     loadPriceConfig(effectiveBuildingId, new DataCallback<PriceConfig>() {
                         @Override
@@ -234,15 +237,51 @@ public class BillingFirestoreRepository {
                                               @Nullable String recordedBy,
                                               @Nullable Timestamp dueDate,
                                               @NonNull DataCallback<InvoiceGenerationResult> callback) {
+        saveReadingAndGenerateInvoice(
+                existingInvoiceId,
+                buildingId,
+                roomId,
+                month,
+                year,
+                oldElectricIndex,
+                newElectricIndex,
+                oldWaterIndex,
+                newWaterIndex,
+                0.0,
+                recordedBy,
+                dueDate,
+                callback
+        );
+    }
+
+    public void saveReadingAndGenerateInvoice(@Nullable String existingInvoiceId,
+                                              @NonNull String buildingId,
+                                              @NonNull String roomId,
+                                              int month,
+                                              int year,
+                                              double oldElectricIndex,
+                                              double newElectricIndex,
+                                              double oldWaterIndex,
+                                              double newWaterIndex,
+                                              double fallbackServiceFee,
+                                              @Nullable String recordedBy,
+                                              @Nullable Timestamp dueDate,
+                                              @NonNull DataCallback<InvoiceGenerationResult> callback) {
         resolveRatesForRoom(buildingId, roomId, new DataCallback<BillingRateBundle>() {
             @Override
             public void onSuccess(BillingRateBundle rates) {
+                String effectiveBuildingId = !TextUtils.isEmpty(rates.effectiveBuildingId)
+                        ? rates.effectiveBuildingId
+                        : (buildingId != null ? buildingId.trim() : "");
+
                 double elecUsed = Math.max(0.0, newElectricIndex - oldElectricIndex);
                 double waterUsed = Math.max(0.0, newWaterIndex - oldWaterIndex);
 
                 double electricAmount = elecUsed * rates.electricityPrice;
                 double waterAmount = waterUsed * rates.waterPrice;
-                double serviceFee = rates.totalServiceFee;
+                double serviceFee = rates.totalServiceFee > 0
+                        ? rates.totalServiceFee
+                        : Math.max(0.0, fallbackServiceFee);
                 double roomAmount = rates.roomPrice;
                 double totalAmount = roomAmount + electricAmount + waterAmount + serviceFee;
 
@@ -252,7 +291,7 @@ public class BillingFirestoreRepository {
                 UtilityReading reading = new UtilityReading();
                 reading.readingId = readingId;
                 reading.roomId = roomId;
-                reading.buildingId = buildingId;
+                reading.buildingId = effectiveBuildingId;
                 reading.month = month;
                 reading.year = year;
                 reading.oldElectricIndex = oldElectricIndex;
@@ -265,12 +304,12 @@ public class BillingFirestoreRepository {
                 reading.recordedBy = recordedBy;
 
                 String invoiceId = !TextUtils.isEmpty(existingInvoiceId)
-                        ? existingInvoiceId
+                        ? existingInvoiceId.trim()
                         : ("INV_" + roomId + "_" + year + "_" + String.format("%02d", month));
 
                 Invoice invoice = new Invoice();
                 invoice.invoiceId = invoiceId;
-                invoice.buildingId = buildingId;
+                invoice.buildingId = effectiveBuildingId;
                 invoice.roomId = roomId;
                 invoice.contractId = rates.activeContractId;
                 invoice.tenantId = rates.activeTenantId;
@@ -291,7 +330,7 @@ public class BillingFirestoreRepository {
                 detailMap.put("invoiceId", invoiceId);
                 detailMap.put("readingId", readingId);
                 detailMap.put("roomId", roomId);
-                detailMap.put("buildingId", buildingId);
+                detailMap.put("buildingId", effectiveBuildingId);
                 detailMap.put("month", month);
                 detailMap.put("year", year);
                 detailMap.put("oldElectricIndex", oldElectricIndex);
@@ -386,6 +425,7 @@ public class BillingFirestoreRepository {
                     List<Invoice> list = new ArrayList<>();
                     for (QueryDocumentSnapshot doc : query) {
                         Invoice inv = doc.toObject(Invoice.class);
+                        if (inv == null) continue;
                         if (TextUtils.isEmpty(inv.invoiceId)) {
                             inv.invoiceId = doc.getId();
                         }

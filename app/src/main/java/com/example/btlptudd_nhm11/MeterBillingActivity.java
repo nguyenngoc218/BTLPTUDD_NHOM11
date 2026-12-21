@@ -20,6 +20,7 @@ import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
 import com.example.btlptudd_nhm11.core.firebase.TenantContractFirestoreRepository;
 import com.example.btlptudd_nhm11.core.models.Contract;
 import com.example.btlptudd_nhm11.core.models.Invoice;
+import com.example.btlptudd_nhm11.core.models.PriceConfig;
 import com.example.btlptudd_nhm11.core.models.Room;
 import com.example.btlptudd_nhm11.core.models.Tenant;
 import com.example.btlptudd_nhm11.core.models.UtilityReading;
@@ -32,10 +33,9 @@ import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.text.NumberFormat;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import com.example.btlptudd_nhm11.core.models.PriceConfig;
+
 public class MeterBillingActivity extends AppCompatActivity {
 
     public static final String EXTRA_ROOM_ID = IntentsKey.EXTRA_ROOM_ID;
@@ -108,13 +108,13 @@ public class MeterBillingActivity extends AppCompatActivity {
     private boolean isAdmin = true;
     @Nullable
     private String invoiceId;
-    private String roomId;
-    private String roomName;
-    private int floor;
-    private String buildingId;
-    private String contractId;
-    private String tenantId;
-    private String tenantInfo;
+    private String roomId = "";
+    private String roomName = "";
+    private int floor = 0;
+    private String buildingId = "";
+    private String contractId = "";
+    private String tenantId = "";
+    private String tenantInfo = "";
     private int month;
     private int year;
 
@@ -125,9 +125,16 @@ public class MeterBillingActivity extends AppCompatActivity {
     private double oldWater;
     private double waterPrice;
 
+    private boolean hasExplicitRoomRent = false;
+    private boolean hasExplicitServiceFee = false;
+    private boolean hasExplicitElecPrice = false;
+    private boolean hasExplicitWaterPrice = false;
+    private boolean isBillingContextLoaded = false;
+
     private static final int METER_OPEN_DAY = 25;
     private boolean allowEarlyEntryForAdmin = true;
     private boolean isMeterWindowOpen = true;
+
     // Kết quả tính toán hiện tại
     private double lastElecUsed;
     private double lastWaterUsed;
@@ -160,21 +167,21 @@ public class MeterBillingActivity extends AppCompatActivity {
         if (intent == null) {
             isAdmin = true;
             invoiceId = null;
-            roomId = "R201";
-            roomName = "201";
-            floor = 2;
-            buildingId = "B01";
+            roomId = "";
+            roomName = "";
+            floor = 0;
+            buildingId = "";
             contractId = "";
             tenantId = "";
-            tenantInfo = "Khách thuê phòng 201";
+            tenantInfo = "";
             month = currentMonth;
             year = currentYear;
-            roomRent = 4500000;
-            serviceFee = 200000;
+            roomRent = 0;
+            serviceFee = 0;
             oldElec = 0;
-            elecPrice = 3800;
+            elecPrice = 0;
             oldWater = 0;
-            waterPrice = 25000;
+            waterPrice = 0;
             return;
         }
 
@@ -189,16 +196,16 @@ public class MeterBillingActivity extends AppCompatActivity {
         invoiceId = (invId != null && !invId.trim().isEmpty()) ? invId.trim() : null;
 
         String rId = intent.getStringExtra(IntentsKey.EXTRA_ROOM_ID);
-        roomId = (rId != null && !rId.isEmpty()) ? rId : "R201";
+        roomId = rId != null ? rId.trim() : "";
 
         String rName = intent.getStringExtra(IntentsKey.EXTRA_ROOM_NAME);
-        roomName = (rName != null && !rName.isEmpty()) ? rName : "201";
+        roomName = rName != null ? rName.trim() : "";
 
         floor = intent.getIntExtra(IntentsKey.EXTRA_FLOOR_NUMBER,
-                intent.getIntExtra("extra_floor", 2));
+                intent.getIntExtra("extra_floor", 0));
 
         String bId = intent.getStringExtra(IntentsKey.EXTRA_BUILDING_ID);
-        buildingId = (bId != null && !bId.isEmpty()) ? bId : "B01";
+        buildingId = bId != null ? bId.trim() : "";
 
         String cId = intent.getStringExtra(IntentsKey.EXTRA_CONTRACT_ID);
         contractId = cId != null ? cId.trim() : "";
@@ -208,33 +215,77 @@ public class MeterBillingActivity extends AppCompatActivity {
 
         String tName = intent.getStringExtra(IntentsKey.EXTRA_TENANT_NAME);
         String tInfo = intent.getStringExtra(EXTRA_TENANT_INFO);
-        if (tName != null && !tName.isEmpty()) {
-            tenantInfo = "Khách: " + tName;
-        } else if (tInfo != null && !tInfo.isEmpty()) {
-            tenantInfo = tInfo;
+        if (!TextUtils.isEmpty(tName)) {
+            tenantInfo = "Khách: " + tName.trim();
+        } else if (!TextUtils.isEmpty(tInfo)) {
+            tenantInfo = tInfo.trim();
         } else {
-            tenantInfo = "Khách thuê phòng " + roomName;
+            tenantInfo = "";
         }
 
         month = intent.getIntExtra(EXTRA_MONTH, currentMonth);
         year = intent.getIntExtra(EXTRA_YEAR, currentYear);
 
-        roomRent = intent.getDoubleExtra(IntentsKey.EXTRA_ROOM_PRICE,
-                intent.getDoubleExtra("extra_room_rent", 4500000));
-        serviceFee = intent.getDoubleExtra(EXTRA_SERVICE_FEE, 200000);
+        hasExplicitRoomRent = intent.hasExtra(IntentsKey.EXTRA_ROOM_PRICE)
+                || intent.hasExtra("extra_room_rent");
+        roomRent = hasExplicitRoomRent
+                ? Math.max(0, intent.getDoubleExtra(IntentsKey.EXTRA_ROOM_PRICE,
+                intent.getDoubleExtra("extra_room_rent", 0)))
+                : 0;
 
-        oldElec = intent.getDoubleExtra(EXTRA_OLD_ELEC, 0);
-        double ep = intent.getDoubleExtra(EXTRA_ELEC_PRICE, 3800);
-        elecPrice = ep > 0 ? ep : 3800;
+        hasExplicitServiceFee = intent.hasExtra(EXTRA_SERVICE_FEE);
+        serviceFee = hasExplicitServiceFee ? Math.max(0, intent.getDoubleExtra(EXTRA_SERVICE_FEE, 0)) : 0;
 
-        oldWater = intent.getDoubleExtra(EXTRA_OLD_WATER, 0);
-        double wp = intent.getDoubleExtra(EXTRA_WATER_PRICE, 25000);
-        waterPrice = wp > 0 ? wp : 25000;
+        oldElec = Math.max(0, intent.getDoubleExtra(EXTRA_OLD_ELEC, 0));
+        hasExplicitElecPrice = intent.hasExtra(EXTRA_ELEC_PRICE);
+        elecPrice = hasExplicitElecPrice ? Math.max(0, intent.getDoubleExtra(EXTRA_ELEC_PRICE, 0)) : 0;
+
+        oldWater = Math.max(0, intent.getDoubleExtra(EXTRA_OLD_WATER, 0));
+        hasExplicitWaterPrice = intent.hasExtra(EXTRA_WATER_PRICE);
+        waterPrice = hasExplicitWaterPrice ? Math.max(0, intent.getDoubleExtra(EXTRA_WATER_PRICE, 0)) : 0;
     }
 
     private void loadBillingContextFromFirestore() {
-        if (TextUtils.isEmpty(roomId)) return;
+        if (TextUtils.isEmpty(roomId)) {
+            Toast.makeText(this, "Thiếu roomId để đồng bộ dữ liệu hóa đơn", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
+        final double[] invoiceRentHolder = {-1};
+        final double[] invoiceServiceHolder = {-1};
+        final double[] contractRentHolder = {-1};
+        final double[] roomRentHolder = {-1};
+        final double[] configRentHolder = {-1};
+        final int[] pendingSteps = {3};
+
+        Runnable trySyncAndRender = () -> {
+            if (pendingSteps[0] > 0) return;
+
+            if (invoiceRentHolder[0] > 0) {
+                roomRent = invoiceRentHolder[0];
+            } else if (contractRentHolder[0] > 0) {
+                roomRent = contractRentHolder[0];
+            } else if (roomRentHolder[0] > 0) {
+                roomRent = roomRentHolder[0];
+            } else if (configRentHolder[0] > 0) {
+                roomRent = configRentHolder[0];
+            } else if (!hasExplicitRoomRent) {
+                roomRent = 0;
+            }
+
+            if (invoiceServiceHolder[0] >= 0) {
+                serviceFee = invoiceServiceHolder[0];
+            }
+
+            isBillingContextLoaded = true;
+            runOnUiThread(() -> {
+                bindInitialInfo();
+                recalculateAndRender();
+                applyBillingCycleGate();
+            });
+        };
+
+        // 1. Room + PriceConfig
         db.collection(FirestoreCollections.ROOMS)
                 .document(roomId)
                 .get()
@@ -245,46 +296,41 @@ public class MeterBillingActivity extends AppCompatActivity {
                             if (!TextUtils.isEmpty(r.roomName)) roomName = r.roomName;
                             if (r.floor > 0) floor = r.floor;
                             if (!TextUtils.isEmpty(r.buildingId)) buildingId = r.buildingId;
-                            if (r.roomPrice > 0 && roomRent <= 0) roomRent = r.roomPrice;
+                            if (r.roomPrice > 0) roomRentHolder[0] = r.roomPrice;
                             if (!TextUtils.isEmpty(r.currentContractId) && TextUtils.isEmpty(contractId)) {
                                 contractId = r.currentContractId;
                             }
                         }
                     }
+                    pendingSteps[0]--;
+                    trySyncAndRender.run();
 
-                    fetchPriceConfigForBuilding();
-                    fetchContractAndTenantInfo();
-                    fetchPreviousReadingIfNeeded();
-                    bindInitialInfo();
-                    recalculateAndRender();
-                    applyBillingCycleGate();
+                    fetchPriceConfigForBuilding(configRentHolder, () -> {
+                        pendingSteps[0]--;
+                        trySyncAndRender.run();
+                    });
                 })
                 .addOnFailureListener(e -> {
-                    fetchPriceConfigForBuilding();
-                    fetchContractAndTenantInfo();
-                    fetchPreviousReadingIfNeeded();
-                    bindInitialInfo();
-                    recalculateAndRender();
-                    applyBillingCycleGate();
+                    pendingSteps[0] -= 2;
+                    trySyncAndRender.run();
                 });
-    }
 
-    private void fetchContractAndTenantInfo() {
+        // 2. Contract + Tenant
         tenantContractRepo.fetchContractsByRoom(roomId, new BillingFirestoreRepository.DataCallback<List<Contract>>() {
             @Override
             public void onSuccess(List<Contract> contracts) {
                 if (contracts != null) {
                     for (Contract c : contracts) {
                         if (c == null) continue;
-                        if ("ACTIVE".equalsIgnoreCase(c.status) || c.contractId.equals(contractId)) {
+                        boolean matchContract = !TextUtils.isEmpty(contractId) && contractId.equals(c.contractId);
+                        if ("ACTIVE".equalsIgnoreCase(c.status) || matchContract) {
                             if (TextUtils.isEmpty(contractId)) contractId = c.contractId;
                             if (TextUtils.isEmpty(tenantId)) tenantId = c.tenantId;
-                            if (c.roomPrice > 0) roomRent = c.roomPrice;
+                            if (c.roomPrice > 0) contractRentHolder[0] = c.roomPrice;
                             break;
                         }
                     }
                 }
-
                 if (!TextUtils.isEmpty(tenantId)) {
                     tenantContractRepo.fetchTenants(null, new BillingFirestoreRepository.DataCallback<List<Tenant>>() {
                         @Override
@@ -293,7 +339,7 @@ public class MeterBillingActivity extends AppCompatActivity {
                             for (Tenant t : tenants) {
                                 if (t != null && tenantId.equals(t.tenantId) && !TextUtils.isEmpty(t.fullName)) {
                                     tenantInfo = "Khách: " + t.fullName;
-                                    tvSelectedTenantInfo.setText(tenantInfo);
+                                    runOnUiThread(() -> tvSelectedTenantInfo.setText(tenantInfo));
                                     break;
                                 }
                             }
@@ -304,54 +350,122 @@ public class MeterBillingActivity extends AppCompatActivity {
                         }
                     });
                 }
+                pendingSteps[0]--;
+                trySyncAndRender.run();
             }
 
             @Override
             public void onError(@NonNull Exception e) {
+                pendingSteps[0]--;
+                trySyncAndRender.run();
             }
         });
+
+        // 3. Invoice hiện tại (nếu có) + UtilityReading kỳ hiện tại / kỳ trước
+        if (!TextUtils.isEmpty(invoiceId)) {
+            db.collection(FirestoreCollections.INVOICES)
+                    .document(invoiceId)
+                    .get()
+                    .addOnSuccessListener(invDoc -> {
+                        if (invDoc != null && invDoc.exists()) {
+                            Invoice inv = invDoc.toObject(Invoice.class);
+                            if (inv != null) {
+                                if (inv.roomAmount > 0) invoiceRentHolder[0] = inv.roomAmount;
+                                invoiceServiceHolder[0] = Math.max(0, inv.serviceFee);
+                            }
+                        }
+                        fetchPreviousReadingIfNeeded();
+                    })
+                    .addOnFailureListener(e -> fetchPreviousReadingIfNeeded());
+        } else {
+            fetchPreviousReadingIfNeeded();
+        }
+    }
+
+    private void fetchPriceConfigForBuilding(double[] configRentHolder, Runnable onDone) {
+        if (TextUtils.isEmpty(buildingId)) {
+            onDone.run();
+            return;
+        }
+
+        db.collection(FirestoreCollections.PRICE_CONFIGS)
+                .whereEqualTo("buildingId", buildingId.trim())
+                .limit(1)
+                .get()
+                .addOnSuccessListener(query -> {
+                    if (query != null && !query.isEmpty()) {
+                        PriceConfig cfg = query.getDocuments().get(0).toObject(PriceConfig.class);
+                        if (cfg != null) {
+                            if (cfg.electricityPrice > 0) elecPrice = cfg.electricityPrice;
+                            if (cfg.waterPrice > 0) waterPrice = cfg.waterPrice;
+                            if (cfg.defaultRoomPrice > 0 && configRentHolder != null) {
+                                configRentHolder[0] = cfg.defaultRoomPrice;
+                            }
+                        }
+                    }
+                    onDone.run();
+                })
+                .addOnFailureListener(e -> onDone.run());
     }
 
     private void fetchPreviousReadingIfNeeded() {
         Intent intent = getIntent();
         boolean hasExplicitOldElec = intent != null && intent.hasExtra(EXTRA_OLD_ELEC);
         boolean hasExplicitOldWater = intent != null && intent.hasExtra(EXTRA_OLD_WATER);
-        if (hasExplicitOldElec && hasExplicitOldWater) return;
+        boolean hasExplicitNewElec = intent != null && intent.hasExtra(EXTRA_NEW_ELEC);
+        boolean hasExplicitNewWater = intent != null && intent.hasExtra(EXTRA_NEW_WATER);
 
+        final int targetPeriodKey = year * 100 + month;
         db.collection(FirestoreCollections.UTILITY_READINGS)
                 .whereEqualTo("roomId", roomId)
                 .get()
                 .addOnSuccessListener(query -> {
-                    int bestPeriodKey = -1;
-                    UtilityReading bestReading = null;
+                    int bestPrevPeriodKey = -1;
+                    UtilityReading bestPrevReading = null;
+                    UtilityReading currentPeriodReading = null;
+
                     for (QueryDocumentSnapshot doc : query) {
                         UtilityReading ur = doc.toObject(UtilityReading.class);
                         if (ur == null) continue;
                         int periodKey = ur.year * 100 + ur.month;
-                        if (periodKey > bestPeriodKey) {
-                            bestPeriodKey = periodKey;
-                            bestReading = ur;
+                        if (periodKey == targetPeriodKey) {
+                            currentPeriodReading = ur;
+                        } else if (periodKey < targetPeriodKey && periodKey > bestPrevPeriodKey) {
+                            bestPrevPeriodKey = periodKey;
+                            bestPrevReading = ur;
                         }
                     }
-                    if (bestReading != null) {
-                        if (!hasExplicitOldElec && bestReading.newElectricIndex > 0) {
-                            oldElec = bestReading.newElectricIndex;
+
+                    final UtilityReading finalPrev = bestPrevReading;
+                    final UtilityReading finalCurrent = currentPeriodReading;
+                    runOnUiThread(() -> {
+                        if (finalPrev != null && !hasExplicitOldElec) {
+                            oldElec = Math.max(0, finalPrev.newElectricIndex);
                             tvElectricOldReading.setText(nf.format(Math.round(oldElec)) + " kWh");
-                            if (TextUtils.isEmpty(etElectricNewReading.getText().toString().trim())
-                                    || "0".equals(etElectricNewReading.getText().toString().trim())) {
-                                etElectricNewReading.setText(String.valueOf(Math.round(oldElec)));
-                            }
                         }
-                        if (!hasExplicitOldWater && bestReading.newWaterIndex > 0) {
-                            oldWater = bestReading.newWaterIndex;
+                        if (finalPrev != null && !hasExplicitOldWater) {
+                            oldWater = Math.max(0, finalPrev.newWaterIndex);
                             tvWaterOldReading.setText(nf.format(Math.round(oldWater)) + " m³");
-                            if (TextUtils.isEmpty(etWaterNewReading.getText().toString().trim())
-                                    || "0".equals(etWaterNewReading.getText().toString().trim())) {
-                                etWaterNewReading.setText(String.valueOf(Math.round(oldWater)));
+                        }
+
+                        if (finalCurrent != null) {
+                            if (!hasExplicitOldElec) {
+                                oldElec = Math.max(0, finalCurrent.oldElectricIndex);
+                                tvElectricOldReading.setText(nf.format(Math.round(oldElec)) + " kWh");
+                            }
+                            if (!hasExplicitOldWater) {
+                                oldWater = Math.max(0, finalCurrent.oldWaterIndex);
+                                tvWaterOldReading.setText(nf.format(Math.round(oldWater)) + " m³");
+                            }
+                            if (!hasExplicitNewElec) {
+                                etElectricNewReading.setText(String.valueOf(Math.round(finalCurrent.newElectricIndex)));
+                            }
+                            if (!hasExplicitNewWater) {
+                                etWaterNewReading.setText(String.valueOf(Math.round(finalCurrent.newWaterIndex)));
                             }
                         }
                         recalculateAndRender();
-                    }
+                    });
                 });
     }
 
@@ -425,20 +539,18 @@ public class MeterBillingActivity extends AppCompatActivity {
         tvBreakdownServiceFee.setText(formatVnd(serviceFee));
 
         Intent intent = getIntent();
-        if (TextUtils.isEmpty(etElectricNewReading.getText().toString().trim())) {
-            if (intent != null && intent.hasExtra(EXTRA_NEW_ELEC) && intent.getDoubleExtra(EXTRA_NEW_ELEC, -1) >= oldElec) {
-                etElectricNewReading.setText(String.valueOf(Math.round(intent.getDoubleExtra(EXTRA_NEW_ELEC, oldElec))));
-            } else {
-                etElectricNewReading.setText(String.valueOf(Math.round(oldElec)));
-            }
+        if (intent != null && intent.hasExtra(EXTRA_NEW_ELEC)) {
+            double extraNewElec = Math.max(0, intent.getDoubleExtra(EXTRA_NEW_ELEC, oldElec));
+            etElectricNewReading.setText(String.valueOf(Math.round(extraNewElec)));
+        } else if (TextUtils.isEmpty(etElectricNewReading.getText().toString().trim())) {
+            etElectricNewReading.setText(String.valueOf(Math.round(oldElec)));
         }
 
-        if (TextUtils.isEmpty(etWaterNewReading.getText().toString().trim())) {
-            if (intent != null && intent.hasExtra(EXTRA_NEW_WATER) && intent.getDoubleExtra(EXTRA_NEW_WATER, -1) >= oldWater) {
-                etWaterNewReading.setText(String.valueOf(Math.round(intent.getDoubleExtra(EXTRA_NEW_WATER, oldWater))));
-            } else {
-                etWaterNewReading.setText(String.valueOf(Math.round(oldWater)));
-            }
+        if (intent != null && intent.hasExtra(EXTRA_NEW_WATER)) {
+            double extraNewWater = Math.max(0, intent.getDoubleExtra(EXTRA_NEW_WATER, oldWater));
+            etWaterNewReading.setText(String.valueOf(Math.round(extraNewWater)));
+        } else if (TextUtils.isEmpty(etWaterNewReading.getText().toString().trim())) {
+            etWaterNewReading.setText(String.valueOf(Math.round(oldWater)));
         }
     }
 
@@ -570,6 +682,15 @@ public class MeterBillingActivity extends AppCompatActivity {
     }
 
     private void persistBillingToFirestore(double newElecVal, double newWaterVal) {
+        if (!isBillingContextLoaded) {
+            Toast.makeText(this, "Đang đồng bộ dữ liệu từ Firestore, vui lòng đợi...", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (roomRent <= 0 || elecPrice <= 0 || waterPrice <= 0) {
+            Toast.makeText(this, "Thiếu dữ liệu giá đồng bộ (tiền phòng/điện/nước) từ Firestore", Toast.LENGTH_LONG).show();
+            return;
+        }
+
         double elecUsed = Math.max(0, newElecVal - oldElec);
         double waterUsed = Math.max(0, newWaterVal - oldWater);
         double elecAmount = elecUsed * elecPrice;
@@ -591,6 +712,7 @@ public class MeterBillingActivity extends AppCompatActivity {
                 newElecVal,
                 oldWater,
                 newWaterVal,
+                serviceFee,
                 recordedBy,
                 dueDate,
                 new BillingFirestoreRepository.DataCallback<BillingFirestoreRepository.InvoiceGenerationResult>() {
@@ -601,6 +723,12 @@ public class MeterBillingActivity extends AppCompatActivity {
                         String finalInvoiceId = (savedInv != null && !TextUtils.isEmpty(savedInv.invoiceId))
                                 ? savedInv.invoiceId
                                 : ("INV_" + roomId + "_" + year + "_" + String.format(Locale.getDefault(), "%02d", month));
+
+                        if (savedInv != null) {
+                            if (savedInv.roomAmount > 0) roomRent = savedInv.roomAmount;
+                            if (savedInv.serviceFee >= 0) serviceFee = savedInv.serviceFee;
+                        }
+
                         double finalTotal = savedInv != null ? savedInv.totalAmount : totalAmount;
                         double finalElecAmt = savedInv != null ? savedInv.electricAmount : elecAmount;
                         double finalWaterAmt = savedInv != null ? savedInv.waterAmount : waterAmount;
@@ -614,11 +742,7 @@ public class MeterBillingActivity extends AppCompatActivity {
                     public void onError(@NonNull Exception e) {
                         DialogUtils.dismissLoadingDialog();
                         Toast.makeText(MeterBillingActivity.this,
-                                "Lỗi lưu hóa đơn lên Firestore: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                        String fallbackInvoiceId = !TextUtils.isEmpty(invoiceId)
-                                ? invoiceId
-                                : ("INV_" + roomId + "_" + year + "_" + String.format(Locale.getDefault(), "%02d", month));
-                        doReturnResult(fallbackInvoiceId, newElecVal, newWaterVal, elecAmount, waterAmount, totalAmount);
+                                "Lỗi lưu hóa đơn lên Firestore: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     }
                 }
         );
@@ -682,29 +806,6 @@ public class MeterBillingActivity extends AppCompatActivity {
 
     private String formatVnd(double amount) {
         return nf.format(Math.round(amount)) + " đ";
-    }
-    private void fetchPriceConfigForBuilding() {
-        if (TextUtils.isEmpty(buildingId)) return;
-
-        db.collection(FirestoreCollections.PRICE_CONFIGS)
-                .whereEqualTo("buildingId", buildingId.trim())
-                .limit(1)
-                .get()
-                .addOnSuccessListener(query -> {
-                    if (query == null || query.isEmpty()) return;
-                    PriceConfig cfg = query.getDocuments().get(0).toObject(PriceConfig.class);
-                    if (cfg == null) return;
-
-                    if (cfg.electricityPrice > 0) {
-                        elecPrice = cfg.electricityPrice;
-                    }
-                    if (cfg.waterPrice > 0) {
-                        waterPrice = cfg.waterPrice;
-                    }
-                    bindInitialInfo();
-                    recalculateAndRender();
-                    applyBillingCycleGate();
-                });
     }
 
     private boolean isMeterOpeningDay() {
