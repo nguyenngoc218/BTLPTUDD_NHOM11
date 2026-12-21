@@ -16,6 +16,8 @@ import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.AuthRepository;
 import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 
+import java.util.Locale;
+
 public class RegisterActivity extends AppCompatActivity {
 
     private EditText etFullName, etPhone, etEmail, etPassword, etPasswordConfirm;
@@ -92,37 +94,45 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void handleRegister() {
-        String fullName = etFullName.getText().toString().trim();
+        String rawFullName = etFullName.getText().toString();
+        String rawEmail = etEmail.getText().toString();
         String phone = etPhone.getText().toString().trim();
-        String email = etEmail.getText().toString().trim();
         String password = etPassword.getText().toString().trim();
         String passwordConfirm = etPasswordConfirm.getText().toString().trim();
 
         // Mặc định luôn là Admin (Chủ Trọ)
         String role = "ADMIN";
 
-        if (ValidationUtils.isEmpty(fullName)) {
+        if (ValidationUtils.isEmpty(rawFullName)) {
             etFullName.setError("Vui lòng nhập họ và tên");
+            etFullName.requestFocus();
             return;
         }
 
+        String fullName = ValidationUtils.capitalizeName(rawFullName);
+        String email = rawEmail != null ? rawEmail.trim().toLowerCase(Locale.ROOT) : "";
+
         if (!ValidationUtils.isValidPhone(phone)) {
             etPhone.setError("Số điện thoại không hợp lệ (Bắt đầu bằng 0, gồm 10 số)");
+            etPhone.requestFocus();
             return;
         }
 
         if (!ValidationUtils.isValidEmail(email)) {
             etEmail.setError("Email không đúng định dạng");
+            etEmail.requestFocus();
             return;
         }
 
         if (ValidationUtils.isEmpty(password) || password.length() < 8) {
             etPassword.setError("Mật khẩu phải chứa ít nhất 8 ký tự");
+            etPassword.requestFocus();
             return;
         }
 
         if (!password.equals(passwordConfirm)) {
             etPasswordConfirm.setError("Mật khẩu xác nhận không khớp");
+            etPasswordConfirm.requestFocus();
             return;
         }
 
@@ -136,9 +146,7 @@ public class RegisterActivity extends AppCompatActivity {
             @Override
             public void onSuccess() {
                 progressDialog.dismiss();
-                Toast.makeText(RegisterActivity.this, "Đăng ký thành công!", Toast.LENGTH_SHORT).show();
-                // Đăng ký xong, tắt màn hình này về màn Login (hoặc nhảy thẳng Main theo business)
-                // Ở đây mình cứ finish() để quay lại LoginActivity, hoặc có thể code sang Main luôn.
+                Toast.makeText(RegisterActivity.this, "Đăng ký tài khoản thành công! Vui lòng đăng nhập.", Toast.LENGTH_LONG).show();
                 finish();
             }
 

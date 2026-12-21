@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -42,6 +43,7 @@ import com.example.btlptudd_nhm11.core.utils.ValidationUtils;
 public class LoginActivity extends AppCompatActivity {
 
     private EditText etEmail, etPassword;
+    private CheckBox cbRemember;
     private LinearLayout llRoleAdmin, llRoleStaff, llRoleInfo;
     private Button btnLogin;
     private TextView tvRegisterLink, tvForgotPassword, tvRoleInfoMessage;
@@ -63,23 +65,78 @@ public class LoginActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         
         sessionManager = new SessionManager(this);
-        // Nếu đã login rồi thì vào thẳng MainActivity
-        if (sessionManager.isLoggedIn()) {
-            goToMainActivity();
-            return;
+        authRepository = new AuthRepository(this);
+
+        // Kiểm tra phiên đăng nhập sẵn có
+        if (sessionManager.isLoggedIn() || FirebaseAuth.getInstance().getCurrentUser() != null) {
+            if (!sessionManager.isRememberMe() && !SessionManager.isSessionActiveInProcess()) {
+                // Phiên trước KHÔNG tick "Ghi nhớ đăng nhập" VÀ vừa tắt hẳn app mở lại
+                FirebaseAuth.getInstance().signOut();
+                sessionManager.clearSession();
+                if (googleSignInClient != null) {
+                    try {
+                        googleSignInClient.signOut();
+                    } catch (Exception ignored) {}
+                }
+            } else {
+                // Đã chọn "Ghi nhớ đăng nhập" hoặc session active trong tiến trình -> Kiểm tra trạng thái tài khoản và vào Main
+                checkExistingSessionStatus();
+                return;
+            }
         }
         
         setContentView(R.layout.activity_login);
-        
-        authRepository = new AuthRepository(this);
 
         initViews();
         setupListeners();
     }
 
+    private void checkExistingSessionStatus() {
+        setContentView(R.layout.activity_login);
+        initViews();
+        setupListeners();
+
+        progressDialog.setMessage("Đang kiểm tra trạng thái tài khoản...");
+        progressDialog.show();
+
+        String currentUserId = sessionManager.getCurrentUserId();
+        if (currentUserId == null || currentUserId.isEmpty()) {
+            currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
+                    ? FirebaseAuth.getInstance().getCurrentUser().getUid()
+                    : "";
+        }
+
+        if (currentUserId.isEmpty()) {
+            progressDialog.dismiss();
+            FirebaseAuth.getInstance().signOut();
+            sessionManager.clearSession();
+            return;
+        }
+
+        authRepository.checkUserStatusAndSaveSession(currentUserId, new AuthRepository.AuthCallback() {
+            @Override
+            public void onSuccess() {
+                progressDialog.dismiss();
+                goToMainActivity();
+            }
+
+            @Override
+            public void onError(String message) {
+                progressDialog.dismiss();
+                FirebaseAuth.getInstance().signOut();
+                sessionManager.clearSession();
+                if (googleSignInClient != null) {
+                    googleSignInClient.signOut();
+                }
+                Toast.makeText(LoginActivity.this, "Tài khoản đã bị khóa", Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
     private void initViews() {
         etEmail = findViewById(R.id.et_email);
         etPassword = findViewById(R.id.et_password);
+        cbRemember = findViewById(R.id.cb_remember);
         llRoleAdmin = findViewById(R.id.ll_role_admin);
         llRoleStaff = findViewById(R.id.ll_role_staff);
         llRoleInfo = findViewById(R.id.ll_role_info);
@@ -284,6 +341,8 @@ public class LoginActivity extends AppCompatActivity {
                                             }
                                             // Valid user
                                             sessionManager.saveSession(uid, existingUser.fullName, existingUser.role);
+                                            sessionManager.setRememberMe(true);
+                                            SessionManager.markSessionActiveInProcess(true);
                                             DialogUtils.dismissLoadingDialog();
                                             goToMainActivity();
                                         }
@@ -302,6 +361,8 @@ public class LoginActivity extends AppCompatActivity {
                                                 .set(newUser)
                                                 .addOnSuccessListener(aVoid -> {
                                                     sessionManager.saveSession(uid, newUser.fullName, newUser.role);
+                                                    sessionManager.setRememberMe(true);
+                                                    SessionManager.markSessionActiveInProcess(true);
                                                     DialogUtils.dismissLoadingDialog();
                                                     goToMainActivity();
                                                 })
@@ -364,6 +425,11 @@ public class LoginActivity extends AppCompatActivity {
                     Toast.makeText(LoginActivity.this, "Tài khoản không thuộc vai trò Nhân viên (EMP)! Vui lòng chọn tab Chủ trọ.", Toast.LENGTH_LONG).show();
                     return;
                 }
+
+                boolean remember = cbRemember != null && cbRemember.isChecked();
+                sessionManager.setRememberMe(remember);
+                SessionManager.markSessionActiveInProcess(true);
+
                 Toast.makeText(LoginActivity.this, "Đăng nhập thành công!", Toast.LENGTH_SHORT).show();
                 goToMainActivity();
             }

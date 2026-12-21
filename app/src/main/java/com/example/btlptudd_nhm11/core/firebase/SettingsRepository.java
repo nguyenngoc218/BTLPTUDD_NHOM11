@@ -78,6 +78,7 @@ public class SettingsRepository {
         }
 
         newConfig.updatedAt = new Timestamp(new Date());
+        newConfig.createdBy = adminId;
 
         DocumentReference docRef = db.collection(FirestoreCollections.PRICE_CONFIGS).document(newConfig.buildingId);
 

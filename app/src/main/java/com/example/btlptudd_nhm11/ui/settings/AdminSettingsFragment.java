@@ -19,7 +19,6 @@ import com.example.btlptudd_nhm11.core.models.PriceConfig;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.SessionManager;
 import com.example.btlptudd_nhm11.ui.auth.LoginActivity;
-import com.google.firebase.firestore.DocumentSnapshot;
 
 public class AdminSettingsFragment extends Fragment {
 
@@ -168,17 +167,12 @@ public class AdminSettingsFragment extends Fragment {
 
                 // 3. Count Staff (EMP) created by this Admin
                 FirebaseHelper.getFirestore().collection(FirestoreCollections.USERS)
+                        .whereEqualTo("role", "EMP")
                         .whereEqualTo("createdBy", userId)
                         .get()
                         .addOnSuccessListener(queryDocumentSnapshots -> {
                             if (isAdded() && queryDocumentSnapshots != null) {
-                                int staffCount = 0;
-                                for (DocumentSnapshot doc : queryDocumentSnapshots) {
-                                    String role = doc.getString("role");
-                                    if ("EMP".equalsIgnoreCase(role)) {
-                                        staffCount++;
-                                    }
-                                }
+                                int staffCount = queryDocumentSnapshots.size();
                                 tvChipStaffCount.setText(String.format("👥 %02d Nhân viên", staffCount));
                             }
                         })

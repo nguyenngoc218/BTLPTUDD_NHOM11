@@ -37,10 +37,10 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserInfo;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.Query;
 
 import java.io.File;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -49,8 +49,8 @@ public class ProfileActivity extends AppCompatActivity {
     private ImageView ivBack, ivAvatar;
     private View btnChangeAvatar;
     private TextView tvProfileName, tvProfileRole, tvProfilePhone, tvProfileEmail;
-    private TextView tvStatBuildings, tvStatRooms;
-    private TextView tvValueName, tvValuePhone, tvFooterUid;
+    private TextView tvStatBuildings, tvStatRooms, tvStatRoomsSub;
+    private TextView tvValueName, tvValuePhone, tvFooterUid, tvSettingsCount;
     private View cvEditName, cvEditPhone, cvChangePassword;
 
     private FirebaseAuth mAuth;
@@ -97,9 +97,11 @@ public class ProfileActivity extends AppCompatActivity {
         tvProfileEmail = findViewById(R.id.tv_profile_email);
         tvStatBuildings = findViewById(R.id.tv_stat_buildings);
         tvStatRooms = findViewById(R.id.tv_stat_rooms);
+        tvStatRoomsSub = findViewById(R.id.tv_stat_rooms_sub);
         tvValueName = findViewById(R.id.tv_value_name);
         tvValuePhone = findViewById(R.id.tv_value_phone);
         tvFooterUid = findViewById(R.id.tv_footer_uid);
+        tvSettingsCount = findViewById(R.id.tv_settings_count);
 
         cvEditName = findViewById(R.id.cv_edit_name);
         cvEditPhone = findViewById(R.id.cv_edit_phone);
@@ -218,7 +220,7 @@ public class ProfileActivity extends AppCompatActivity {
                             tvValuePhone.setText("Chưa cập nhật SĐT");
                         }
                         if (email != null) {
-                            tvProfileEmail.setText(email);
+                            tvProfileEmail.setText(email.trim().toLowerCase(Locale.ROOT));
                         }
 
                         if ("ADMIN".equals(role)) {
@@ -240,18 +242,21 @@ public class ProfileActivity extends AppCompatActivity {
                             currentAvatarUrl = "";
                         }
                         
-                        boolean isGoogleOnly = true;
-                        FirebaseUser user = mAuth.getCurrentUser();
-                        if (user != null) {
-                            for (UserInfo info : user.getProviderData()) {
-                                if ("password".equals(info.getProviderId())) {
-                                    isGoogleOnly = false;
+                        boolean hasPasswordProvider = false;
+                        FirebaseUser firebaseUser = mAuth.getCurrentUser();
+                        if (firebaseUser != null) {
+                            for (UserInfo info : firebaseUser.getProviderData()) {
+                                if (EmailAuthProvider.PROVIDER_ID.equals(info.getProviderId())) {
+                                    hasPasswordProvider = true;
                                     break;
                                 }
                             }
                         }
-                        if (isGoogleOnly) {
-                            cvChangePassword.setVisibility(View.GONE);
+
+                        cvChangePassword.setVisibility(hasPasswordProvider ? View.VISIBLE : View.GONE);
+                        int visibleCount = hasPasswordProvider ? 3 : 2;
+                        if (tvSettingsCount != null) {
+                            tvSettingsCount.setText("• " + visibleCount + " mục thiết lập");
                         }
                     }
                 })
@@ -259,6 +264,47 @@ public class ProfileActivity extends AppCompatActivity {
                     DialogUtils.dismissLoadingDialog();
                     Toast.makeText(this, "Lỗi tải thông tin: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 });
+    }
+
+    private interface OnRoomCountFetchedListener {
+        void onFetched(int count);
+    }
+
+    private void fetchRoomCountForBuildings(List<String> bIds, OnRoomCountFetchedListener listener) {
+        if (bIds == null || bIds.isEmpty()) {
+            listener.onFetched(0);
+            return;
+        }
+
+        List<List<String>> chunks = new ArrayList<>();
+        int chunkSize = 10;
+        for (int i = 0; i < bIds.size(); i += chunkSize) {
+            chunks.add(bIds.subList(i, Math.min(i + chunkSize, bIds.size())));
+        }
+
+        int[] totalRooms = {0};
+        int[] completedChunks = {0};
+
+        for (List<String> chunk : chunks) {
+            FirebaseHelper.getFirestore().collection(FirestoreCollections.ROOMS)
+                    .whereIn("buildingId", chunk)
+                    .get()
+                    .addOnSuccessListener(roomSnap -> {
+                        if (roomSnap != null) {
+                            totalRooms[0] += roomSnap.size();
+                        }
+                        completedChunks[0]++;
+                        if (completedChunks[0] == chunks.size()) {
+                            listener.onFetched(totalRooms[0]);
+                        }
+                    })
+                    .addOnFailureListener(e -> {
+                        completedChunks[0]++;
+                        if (completedChunks[0] == chunks.size()) {
+                            listener.onFetched(totalRooms[0]);
+                        }
+                    });
+        }
     }
 
     private void loadStatistics() {
@@ -277,36 +323,90 @@ public class ProfileActivity extends AppCompatActivity {
             return;
         }
 
-        Query buildingQuery = isAdmin
-                ? FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereEqualTo("createdBy", currentUserId)
-                : FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS).whereArrayContains("employeeIds", currentUserId);
+        final String userId = currentUserId;
 
-        buildingQuery.get().addOnSuccessListener(queryDocumentSnapshots -> {
-            int count = queryDocumentSnapshots != null ? queryDocumentSnapshots.size() : 0;
-            tvStatBuildings.setText(count + " Tòa Nhà");
+        if (tvStatRoomsSub != null) {
+            tvStatRoomsSub.setText(isAdmin ? "Toàn bộ hệ thống" : "Đang phụ trách");
+        }
 
-            if (queryDocumentSnapshots == null || queryDocumentSnapshots.isEmpty()) {
-                tvStatRooms.setText("0 Phòng");
-                return;
-            }
-
-            List<String> bIds = new ArrayList<>();
-            for (DocumentSnapshot doc : queryDocumentSnapshots.getDocuments()) {
-                bIds.add(doc.getId());
-            }
-
-            FirebaseHelper.getFirestore().collection(FirestoreCollections.ROOMS)
-                    .whereIn("buildingId", bIds)
+        if (isAdmin) {
+            // ADMIN: Đếm số tòa nhà do ADMIN tạo
+            FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS)
+                    .whereEqualTo("createdBy", userId)
                     .get()
-                    .addOnSuccessListener(roomSnap -> {
-                        int rCount = roomSnap != null ? roomSnap.size() : 0;
-                        tvStatRooms.setText(rCount + " Phòng");
+                    .addOnSuccessListener(queryDocumentSnapshots -> {
+                        int count = queryDocumentSnapshots != null ? queryDocumentSnapshots.size() : 0;
+                        tvStatBuildings.setText(count + " Tòa Nhà");
+
+                        if (queryDocumentSnapshots == null || queryDocumentSnapshots.isEmpty()) {
+                            tvStatRooms.setText("0 Phòng");
+                            return;
+                        }
+
+                        List<String> bIds = new ArrayList<>();
+                        for (DocumentSnapshot doc : queryDocumentSnapshots.getDocuments()) {
+                            bIds.add(doc.getId());
+                        }
+
+                        fetchRoomCountForBuildings(bIds, rCount -> tvStatRooms.setText(rCount + " Phòng"));
                     })
-                    .addOnFailureListener(e -> tvStatRooms.setText("0 Phòng"));
-        }).addOnFailureListener(e -> {
-            tvStatBuildings.setText("0 Tòa Nhà");
-            tvStatRooms.setText("0 Phòng");
-        });
+                    .addOnFailureListener(e -> {
+                        tvStatBuildings.setText("0 Tòa Nhà");
+                        tvStatRooms.setText("0 Phòng");
+                    });
+        } else {
+            // EMP: Đếm số tòa nhà được phân công (buildings có employeeIds chứa userId, fallback theo users/{userId}.assignedBuildingIds)
+            FirebaseHelper.getFirestore().collection(FirestoreCollections.BUILDINGS)
+                    .whereArrayContains("employeeIds", userId)
+                    .get()
+                    .addOnSuccessListener(queryDocumentSnapshots -> {
+                        List<String> bIds = new ArrayList<>();
+                        if (queryDocumentSnapshots != null && !queryDocumentSnapshots.isEmpty()) {
+                            for (DocumentSnapshot doc : queryDocumentSnapshots.getDocuments()) {
+                                bIds.add(doc.getId());
+                            }
+                        }
+
+                        if (!bIds.isEmpty()) {
+                            tvStatBuildings.setText(bIds.size() + " Tòa Nhà");
+                            fetchRoomCountForBuildings(bIds, rCount -> tvStatRooms.setText(rCount + " Phòng"));
+                        } else {
+                            // Fallback truy vấn từ document user
+                            FirebaseHelper.getFirestore().collection(FirestoreCollections.USERS)
+                                    .document(userId)
+                                    .get()
+                                    .addOnSuccessListener(userDoc -> {
+                                        List<String> fallbackBIds = new ArrayList<>();
+                                        if (userDoc.exists()) {
+                                            Object rawList = userDoc.get("assignedBuildingIds");
+                                            if (rawList instanceof List) {
+                                                for (Object item : (List<?>) rawList) {
+                                                    if (item != null) {
+                                                        fallbackBIds.add(item.toString());
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (fallbackBIds.isEmpty()) {
+                                            tvStatBuildings.setText("0 Tòa Nhà");
+                                            tvStatRooms.setText("0 Phòng");
+                                        } else {
+                                            tvStatBuildings.setText(fallbackBIds.size() + " Tòa Nhà");
+                                            fetchRoomCountForBuildings(fallbackBIds, rCount -> tvStatRooms.setText(rCount + " Phòng"));
+                                        }
+                                    })
+                                    .addOnFailureListener(e -> {
+                                        tvStatBuildings.setText("0 Tòa Nhà");
+                                        tvStatRooms.setText("0 Phòng");
+                                    });
+                        }
+                    })
+                    .addOnFailureListener(e -> {
+                        tvStatBuildings.setText("0 Tòa Nhà");
+                        tvStatRooms.setText("0 Phòng");
+                    });
+        }
     }
 
     private void uploadAvatarToCloudinary(Uri imageUri) {
