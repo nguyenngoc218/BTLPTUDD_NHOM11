@@ -237,7 +237,11 @@ public class OverviewFragment extends Fragment {
     // Bấm chọn 1 tòa để lọc; bấm lại chính tòa đó để bỏ chọn (về mặc định Tất cả tòa nhà)
     private void renderBuildingChips(List<Building> buildings){
         layoutBuildingChips.removeAllViews();
-        tvBuildingCountBadge.setText(String.format(Locale.getDefault(),"%02d Tòa nhà",buildings.size()));
+        if(tvBuildingCountBadge != null){
+            String label2 = (buildings.size() == 0) ? "0 Tòa nhà": String.format(Locale.getDefault(),"%02d Tòa nhà",buildings.size());
+            tvBuildingCountBadge.setText(label2);
+        }
+//        tvBuildingCountBadge.setText(String.format(Locale.getDefault(),"%02d Tòa nhà",buildings.size()));
         float density = getResources().getDisplayMetrics().density;
         int marginEnd = (int) (8*density);
         for(Building b: buildings){
@@ -340,7 +344,11 @@ public class OverviewFragment extends Fragment {
         }
         renderTopUnpaidInvoices(filteredUnpaid);
         // số nhân sự
-        tvStaffTitle.setText(String.format(Locale.getDefault(),"Đội ngũ nhân sự (%02d nhân sự)",latestSummary.staffCount));
+        //tvStaffTitle.setText(String.format(Locale.getDefault(),"Đội ngũ nhân sự (%02d nhân sự)",latestSummary.staffCount));
+        if(tvStaffTitle != null){
+            String label1 = (latestSummary.staffCount == 0) ? "0 nhân sự": String.format(Locale.getDefault(),"%02d nhân sự",latestSummary.staffCount);
+            tvStaffTitle.setText(label1);
+        }
     }
     // Lấy tên hiển thị của tòa nhà đang chọn, hoặc "Tất cả tòa nhà" nếu đang ở chế độ tổng hợp toàn bộ
     private String getSelectedBuildingDisplayName(){

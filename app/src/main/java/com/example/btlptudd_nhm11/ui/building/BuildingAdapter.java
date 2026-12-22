@@ -102,7 +102,7 @@ public class BuildingAdapter extends RecyclerView.Adapter<BuildingAdapter.Buildi
             if (cachedStats != null) {
                 holder.tvSoPhong.setText(cachedStats[0]+" phòng");
                 holder.tvDangThue.setText(cachedStats[1]+" phòng");
-                holder.tvTenToaNha.setText(cachedStats[2]+" phòng");
+                holder.tvDangTrong.setText(cachedStats[2]+" phòng");
             }
         } else {
             // ch có trong cache => hthi tạm số liệu mặc định (dành cho lần đầu tiên mở màn khi chưa có cache)
