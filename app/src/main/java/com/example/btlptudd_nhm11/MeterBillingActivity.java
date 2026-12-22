@@ -1,14 +1,19 @@
 package com.example.btlptudd_nhm11;
 
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -17,6 +22,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
 import com.example.btlptudd_nhm11.core.firebase.BillingFirestoreRepository;
 import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
+import com.example.btlptudd_nhm11.core.firebase.SettingsRepository;
 import com.example.btlptudd_nhm11.core.firebase.TenantContractFirestoreRepository;
 import com.example.btlptudd_nhm11.core.models.Contract;
 import com.example.btlptudd_nhm11.core.models.Invoice;
@@ -31,6 +37,8 @@ import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
+import java.io.InputStream;
+import java.net.URL;
 import java.text.NumberFormat;
 import java.util.Calendar;
 import java.util.List;
@@ -103,6 +111,7 @@ public class MeterBillingActivity extends AppCompatActivity {
     private final FirebaseFirestore db = FirebaseHelper.getFirestore();
     private final BillingFirestoreRepository billingRepo = new BillingFirestoreRepository();
     private final TenantContractFirestoreRepository tenantContractRepo = new TenantContractFirestoreRepository();
+    private SettingsRepository settingsRepo;
 
     // Dữ liệu kỳ & đơn giá
     private boolean isAdmin = true;
@@ -131,6 +140,10 @@ public class MeterBillingActivity extends AppCompatActivity {
     private boolean hasExplicitWaterPrice = false;
     private boolean isBillingContextLoaded = false;
 
+    private boolean hasSavedResult = false;
+    @Nullable
+    private Intent lastResultIntent = null;
+
     private static final int METER_OPEN_DAY = 25;
     private boolean allowEarlyEntryForAdmin = true;
     private boolean isMeterWindowOpen = true;
@@ -141,7 +154,13 @@ public class MeterBillingActivity extends AppCompatActivity {
     private double lastElecAmount;
     private double lastWaterAmount;
     private double lastGrandTotal;
+
+    // Cấu hình VietQR (đồng bộ qua SettingsRepository + fallback 3 tầng)
     private boolean includeVietQr = false;
+    private String qrImageUrl = "";
+    private String bankName = "";
+    private String bankAccountNumber = "";
+    private String bankAccountHolder = "";
 
     private final NumberFormat nf = NumberFormat.getInstance(Locale.GERMANY);
 
@@ -149,6 +168,14 @@ public class MeterBillingActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_meter_billing);
+        settingsRepo = new SettingsRepository(this);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finishWithResult();
+            }
+        });
 
         readIntentExtras();
         initViews();
@@ -256,6 +283,7 @@ public class MeterBillingActivity extends AppCompatActivity {
         final double[] contractRentHolder = {-1};
         final double[] roomRentHolder = {-1};
         final double[] configRentHolder = {-1};
+        final double[] configServiceHolder = {-1};
         final int[] pendingSteps = {3};
 
         Runnable trySyncAndRender = () -> {
@@ -275,6 +303,8 @@ public class MeterBillingActivity extends AppCompatActivity {
 
             if (invoiceServiceHolder[0] >= 0) {
                 serviceFee = invoiceServiceHolder[0];
+            } else if (configServiceHolder[0] >= 0 && !hasExplicitServiceFee) {
+                serviceFee = configServiceHolder[0];
             }
 
             isBillingContextLoaded = true;
@@ -285,7 +315,7 @@ public class MeterBillingActivity extends AppCompatActivity {
             });
         };
 
-        // 1. Room + PriceConfig
+        // 1. Room + PriceConfig + Bundle dịch vụ + QR fallback
         db.collection(FirestoreCollections.ROOMS)
                 .document(roomId)
                 .get()
@@ -305,9 +335,36 @@ public class MeterBillingActivity extends AppCompatActivity {
                     pendingSteps[0]--;
                     trySyncAndRender.run();
 
+                    if (!TextUtils.isEmpty(buildingId)) {
+                        loadQrConfigWithFallback(buildingId);
+                    }
+
                     fetchPriceConfigForBuilding(configRentHolder, () -> {
-                        pendingSteps[0]--;
-                        trySyncAndRender.run();
+                        billingRepo.resolveRatesForRoom(buildingId, roomId,
+                                new BillingFirestoreRepository.DataCallback<BillingFirestoreRepository.BillingRateBundle>() {
+                                    @Override
+                                    public void onSuccess(BillingFirestoreRepository.BillingRateBundle rates) {
+                                        if (rates != null) {
+                                            if (rates.electricityPrice > 0 && !hasExplicitElecPrice) {
+                                                elecPrice = rates.electricityPrice;
+                                            }
+                                            if (rates.waterPrice > 0 && !hasExplicitWaterPrice) {
+                                                waterPrice = rates.waterPrice;
+                                            }
+                                            if (rates.totalServiceFee >= 0) {
+                                                configServiceHolder[0] = rates.totalServiceFee;
+                                            }
+                                        }
+                                        pendingSteps[0]--;
+                                        trySyncAndRender.run();
+                                    }
+
+                                    @Override
+                                    public void onError(@NonNull Exception e) {
+                                        pendingSteps[0]--;
+                                        trySyncAndRender.run();
+                                    }
+                                });
                     });
                 })
                 .addOnFailureListener(e -> {
@@ -401,11 +458,59 @@ public class MeterBillingActivity extends AppCompatActivity {
                             if (cfg.defaultRoomPrice > 0 && configRentHolder != null) {
                                 configRentHolder[0] = cfg.defaultRoomPrice;
                             }
+                            if (!TextUtils.isEmpty(cfg.qrImageUrl)) {
+                                applyQrConfig(cfg);
+                            }
                         }
                     }
                     onDone.run();
                 })
                 .addOnFailureListener(e -> onDone.run());
+    }
+
+    private void loadQrConfigWithFallback(@NonNull String targetBuildingId) {
+        if (settingsRepo == null) return;
+        settingsRepo.getPriceConfig(targetBuildingId.trim(), new SettingsRepository.GetPriceConfigCallback() {
+            @Override
+            public void onSuccess(PriceConfig config) {
+                if (config != null && !TextUtils.isEmpty(config.qrImageUrl)) {
+                    applyQrConfig(config);
+                    return;
+                }
+                // Tầng 2: fallback lấy QR từ cấu hình tòa đầu tiên nếu chủ trọ dùng 1 mã chung
+                db.collection(FirestoreCollections.PRICE_CONFIGS)
+                        .limit(1)
+                        .get()
+                        .addOnSuccessListener(snap -> {
+                            if (snap != null && !snap.isEmpty()) {
+                                PriceConfig fallback = snap.getDocuments().get(0).toObject(PriceConfig.class);
+                                if (fallback != null && !TextUtils.isEmpty(fallback.qrImageUrl)) {
+                                    applyQrConfig(fallback);
+                                }
+                            }
+                        });
+            }
+
+            @Override
+            public void onError(String message) {
+                // Tầng 3: giữ rỗng để không chặn luồng chốt hóa đơn
+            }
+        });
+    }
+
+    private void applyQrConfig(@NonNull PriceConfig cfg) {
+        if (!TextUtils.isEmpty(cfg.qrImageUrl)) {
+            qrImageUrl = cfg.qrImageUrl.trim();
+        }
+        if (!TextUtils.isEmpty(cfg.bankName)) {
+            bankName = cfg.bankName.trim();
+        }
+        if (!TextUtils.isEmpty(cfg.bankAccountNumber)) {
+            bankAccountNumber = cfg.bankAccountNumber.trim();
+        }
+        if (!TextUtils.isEmpty(cfg.bankAccountHolder)) {
+            bankAccountHolder = cfg.bankAccountHolder.trim();
+        }
     }
 
     private void fetchPreviousReadingIfNeeded() {
@@ -520,7 +625,7 @@ public class MeterBillingActivity extends AppCompatActivity {
             tvTopUserBadge.setText(isAdmin ? "Quản trị" : "Nhân viên");
         }
 
-        tvBillingRoomStatusBadge.setText("Chưa chốt hóa đơn");
+        tvBillingRoomStatusBadge.setText(hasSavedResult ? "Đã chốt hóa đơn" : "Chưa chốt hóa đơn");
         tvBillingRoomBadge.setText(roomName);
         tvSelectedRoomLocation.setText("Phòng " + roomName + " • Tầng " + floor);
         tvSelectedTenantInfo.setText(tenantInfo);
@@ -555,7 +660,7 @@ public class MeterBillingActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
-        btnBackMeterScreen.setOnClickListener(v -> finish());
+        btnBackMeterScreen.setOnClickListener(v -> finishWithResult());
 
         TextWatcher recalculator = new TextWatcher() {
             @Override
@@ -573,13 +678,7 @@ public class MeterBillingActivity extends AppCompatActivity {
         etElectricNewReading.addTextChangedListener(recalculator);
         etWaterNewReading.addTextChangedListener(recalculator);
 
-        btnAttachVietQr.setOnClickListener(v -> {
-            includeVietQr = !includeVietQr;
-            btnAttachVietQr.setText(includeVietQr ? "Đã kèm VietQR ✓" : "Kèm mã VietQR");
-            Toast.makeText(this,
-                    includeVietQr ? "Đã bật đính kèm thông tin VietQR cho hóa đơn" : "Đã bỏ đính kèm VietQR",
-                    Toast.LENGTH_SHORT).show();
-        });
+        btnAttachVietQr.setOnClickListener(v -> showVietQrPreviewDialog());
 
         btnShareMeterInvoice.setOnClickListener(v -> {
             recalculateAndRender();
@@ -591,6 +690,71 @@ public class MeterBillingActivity extends AppCompatActivity {
         });
 
         btnSaveInvoiceBill.setOnClickListener(v -> saveAndReturnResult());
+    }
+
+    private void showVietQrPreviewDialog() {
+        if (TextUtils.isEmpty(qrImageUrl)) {
+            includeVietQr = false;
+            btnAttachVietQr.setText("Kèm mã VietQR");
+            Toast.makeText(this,
+                    "Chưa có mã VietQR trong cấu hình hệ thống (priceConfigs).",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad, pad, pad);
+
+        ImageView ivQr = new ImageView(this);
+        ivQr.setAdjustViewBounds(true);
+        container.addView(ivQr);
+
+        if (!TextUtils.isEmpty(bankName) || !TextUtils.isEmpty(bankAccountNumber)) {
+            TextView tvBank = new TextView(this);
+            tvBank.setPadding(0, pad / 2, 0, 0);
+            StringBuilder bankInfo = new StringBuilder();
+            if (!TextUtils.isEmpty(bankName)) bankInfo.append(bankName);
+            if (!TextUtils.isEmpty(bankAccountNumber)) {
+                if (bankInfo.length() > 0) bankInfo.append(" - ");
+                bankInfo.append(bankAccountNumber);
+            }
+            if (!TextUtils.isEmpty(bankAccountHolder)) {
+                if (bankInfo.length() > 0) bankInfo.append("\n");
+                bankInfo.append(bankAccountHolder);
+            }
+            tvBank.setText(bankInfo.toString());
+            container.addView(tvBank);
+        }
+
+        new Thread(() -> {
+            try (InputStream in = new URL(qrImageUrl).openStream()) {
+                Bitmap bmp = BitmapFactory.decodeStream(in);
+                if (bmp != null) {
+                    runOnUiThread(() -> ivQr.setImageBitmap(bmp));
+                }
+            } catch (Exception ignored) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        "Không tải được ảnh xem trước, vẫn có thể đính kèm link VietQR.",
+                        Toast.LENGTH_SHORT).show());
+            }
+        }).start();
+
+        new AlertDialog.Builder(this)
+                .setTitle("Xác nhận mã VietQR")
+                .setView(container)
+                .setPositiveButton(includeVietQr ? "Giữ kèm QR" : "Đính kèm QR", (d, w) -> {
+                    includeVietQr = true;
+                    btnAttachVietQr.setText("Đã kèm VietQR ✓");
+                    Toast.makeText(this, "Đã đính kèm mã VietQR cho hóa đơn", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Bỏ kèm", (d, w) -> {
+                    includeVietQr = false;
+                    btnAttachVietQr.setText("Kèm mã VietQR");
+                    Toast.makeText(this, "Đã bỏ đính kèm VietQR", Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     private void recalculateAndRender() {
@@ -632,6 +796,7 @@ public class MeterBillingActivity extends AppCompatActivity {
         tvBreakdownElectricAmount.setText(formatVnd(lastElecAmount));
         tvBreakdownWaterLabel.setText("Tiền nước (" + nf.format(Math.round(lastWaterUsed)) + " m³)");
         tvBreakdownWaterAmount.setText(formatVnd(lastWaterAmount));
+        tvBreakdownServiceFee.setText(formatVnd(serviceFee));
         tvGrandTotalAmount.setText(formatVnd(lastGrandTotal));
     }
 
@@ -724,6 +889,7 @@ public class MeterBillingActivity extends AppCompatActivity {
                                 ? savedInv.invoiceId
                                 : ("INV_" + roomId + "_" + year + "_" + String.format(Locale.getDefault(), "%02d", month));
 
+                        invoiceId = finalInvoiceId;
                         if (savedInv != null) {
                             if (savedInv.roomAmount > 0) roomRent = savedInv.roomAmount;
                             if (savedInv.serviceFee >= 0) serviceFee = savedInv.serviceFee;
@@ -733,9 +899,15 @@ public class MeterBillingActivity extends AppCompatActivity {
                         double finalElecAmt = savedInv != null ? savedInv.electricAmount : elecAmount;
                         double finalWaterAmt = savedInv != null ? savedInv.waterAmount : waterAmount;
 
+                        hasSavedResult = true;
+                        lastResultIntent = buildResultIntent(
+                                finalInvoiceId, newElecVal, newWaterVal, finalElecAmt, finalWaterAmt, finalTotal);
+                        tvBillingRoomStatusBadge.setText("Đã chốt hóa đơn");
+                        recalculateAndRender();
+
                         Toast.makeText(MeterBillingActivity.this,
-                                "Đã lưu chỉ số & hóa đơn " + finalInvoiceId, Toast.LENGTH_SHORT).show();
-                        doReturnResult(finalInvoiceId, newElecVal, newWaterVal, finalElecAmt, finalWaterAmt, finalTotal);
+                                "Đã lưu hóa đơn " + finalInvoiceId + ". Bạn có thể bấm Chia sẻ ngay.",
+                                Toast.LENGTH_SHORT).show();
                     }
 
                     @Override
@@ -748,12 +920,12 @@ public class MeterBillingActivity extends AppCompatActivity {
         );
     }
 
-    private void doReturnResult(@NonNull String finalInvoiceId,
-                                double newElecVal,
-                                double newWaterVal,
-                                double elecAmount,
-                                double waterAmount,
-                                double totalAmount) {
+    private Intent buildResultIntent(@NonNull String finalInvoiceId,
+                                     double newElecVal,
+                                     double newWaterVal,
+                                     double elecAmount,
+                                     double waterAmount,
+                                     double totalAmount) {
         Intent resultIntent = new Intent();
         resultIntent.putExtra(IntentsKey.EXTRA_INVOICE_ID, finalInvoiceId);
         resultIntent.putExtra(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
@@ -777,20 +949,45 @@ public class MeterBillingActivity extends AppCompatActivity {
         resultIntent.putExtra("extra_water_amount", waterAmount);
         resultIntent.putExtra("extra_total_amount", totalAmount);
         resultIntent.putExtra("extra_include_vietqr", includeVietQr);
+        resultIntent.putExtra("extra_qr_image_url", qrImageUrl);
+        return resultIntent;
+    }
 
-        setResult(RESULT_OK, resultIntent);
+    private void finishWithResult() {
+        if (hasSavedResult && lastResultIntent != null) {
+            setResult(RESULT_OK, lastResultIntent);
+        }
         finish();
     }
 
     private String buildInvoiceSummaryText() {
         String cycleStr = String.format(Locale.getDefault(), "%02d/%d", month, year);
-        return "HÓA ĐƠN PHÒNG " + roomName + " - KỲ " + cycleStr + "\n"
-                + "- Tiền phòng: " + formatVnd(roomRent) + "\n"
-                + "- Điện (" + nf.format(Math.round(lastElecUsed)) + " kWh): " + formatVnd(lastElecAmount) + "\n"
-                + "- Nước (" + nf.format(Math.round(lastWaterUsed)) + " m³): " + formatVnd(lastWaterAmount) + "\n"
-                + "- Dịch vụ: " + formatVnd(serviceFee) + "\n"
-                + "TỔNG CỘNG: " + formatVnd(lastGrandTotal)
-                + (includeVietQr ? "\n(Đã kèm mã VietQR)" : "");
+        StringBuilder sb = new StringBuilder();
+        sb.append("HÓA ĐƠN PHÒNG ").append(roomName).append(" - KỲ ").append(cycleStr).append("\n")
+                .append("- Tiền phòng: ").append(formatVnd(roomRent)).append("\n")
+                .append("- Điện (").append(nf.format(Math.round(lastElecUsed))).append(" kWh): ").append(formatVnd(lastElecAmount)).append("\n")
+                .append("- Nước (").append(nf.format(Math.round(lastWaterUsed))).append(" m³): ").append(formatVnd(lastWaterAmount)).append("\n")
+                .append("- Dịch vụ: ").append(formatVnd(serviceFee)).append("\n")
+                .append("TỔNG CỘNG: ").append(formatVnd(lastGrandTotal));
+        if (includeVietQr) {
+            if (!TextUtils.isEmpty(bankName) || !TextUtils.isEmpty(bankAccountNumber)) {
+                sb.append("\nThanh toán: ");
+                if (!TextUtils.isEmpty(bankName)) sb.append(bankName);
+                if (!TextUtils.isEmpty(bankAccountNumber)) {
+                    if (!TextUtils.isEmpty(bankName)) sb.append(" - ");
+                    sb.append(bankAccountNumber);
+                }
+                if (!TextUtils.isEmpty(bankAccountHolder)) {
+                    sb.append(" (").append(bankAccountHolder).append(")");
+                }
+            }
+            if (!TextUtils.isEmpty(qrImageUrl)) {
+                sb.append("\nMã VietQR: ").append(qrImageUrl);
+            } else {
+                sb.append("\n(Đã kèm mã VietQR)");
+            }
+        }
+        return sb.toString();
     }
 
     private double parseNumber(String text) {
@@ -822,7 +1019,7 @@ public class MeterBillingActivity extends AppCompatActivity {
         btnSaveInvoiceBill.setEnabled(isMeterWindowOpen);
 
         if (!openByDate) {
-            tvBillingRoomStatusBadge.setText("Mở chốt từ ngày " + METER_OPEN_DAY);
+            tvBillingRoomStatusBadge.setText(hasSavedResult ? "Đã chốt hóa đơn" : "Mở chốt từ ngày " + METER_OPEN_DAY);
             if (!isMeterWindowOpen) {
                 Toast.makeText(this,
                         "Chưa đến ngày chốt điện nước (mở từ ngày " + METER_OPEN_DAY + " hàng tháng)",
