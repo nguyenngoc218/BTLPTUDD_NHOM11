@@ -1,9 +1,11 @@
 package com.example.btlptudd_nhm11.ui.maintenance;
 
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -24,6 +26,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.MaintenanceRepository;
 import com.example.btlptudd_nhm11.core.firebase.RoomRepository;
@@ -44,6 +50,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MaintenanceReportFragment extends Fragment {
+    private static final String TAG = "MaintenanceReport"; // Tag log phục vụ debug ảnh
     private static final String ARG_BUILDING_ID = IntentsKey.EXTRA_BUILDING_ID;
     private static final String ARG_BUILDING_NAME = IntentsKey.EXTRA_BUILDING_NAME;
     private static final String ARG_ROOM_ID = IntentsKey.EXTRA_ROOM_ID;
@@ -361,8 +368,9 @@ public class MaintenanceReportFragment extends Fragment {
                 selectedPriority = "HIGH".equalsIgnoreCase(report.priority) ? "HIGH":"MEDIUM";
                 updatePriorityUI(); // cập nhật màu mức độ
                 // Sao chép danh sách link ảnh cũ từ server vào biến tạm để quản lý riêng
-                existingBeforeUrls = report.beforeImages != null ? new ArrayList<>(report.beforeImages) : new ArrayList<>();
-                existingAfterUrls = report.afterImages != null ? new ArrayList<>(report.afterImages) : new ArrayList<>();
+                //Lọc url rỗng/null
+                existingBeforeUrls = sanitizeImageUrls(report.beforeImages);
+                existingAfterUrls = sanitizeImageUrls(report.afterImages);
                 // Nếu phiếu cũ đã có ảnh Trước/Sau thì tải tấm đầu tiên (.get(0)) từ mạng lên khung xem trước
                 if (!existingBeforeUrls.isEmpty()){
                     loadImage(existingBeforeUrls.get(0),ivBeforePhoto,tvBeforeAddAction);
@@ -374,19 +382,42 @@ public class MaintenanceReportFragment extends Fragment {
             @Override
             public void onFailure(Exception e) {
                 if (!isAdded()) return;
+                Log.e(TAG,"Lỗi: ",e); //Log lỗi tải phiếu cũ
                 Toast.makeText(requireContext(),"Không tải đước phiếu sửa chữa: "+e.getMessage(),Toast.LENGTH_LONG).show();
             }
         });
     }
+    // hàm lọc url hợp lệ
+    private List<String> sanitizeImageUrls(@Nullable List<String> rawUrls) {
+        List<String> result = new ArrayList<>();
+        if (rawUrls == null) return result;
+        for (String url : rawUrls) {
+            if (!ValidationUtils.isEmpty(url)) {
+                result.add(url.trim());
+            }
+        }
+        return result;
+    }
     // tải ảnh để hiển th trên imageview
     private void loadImage(String imageUrl, ImageView targetView, TextView actionLabel) {
-        if (ValidationUtils.isEmpty(imageUrl)) return;
+        if (!isAdded() || getView() == null || ValidationUtils.isEmpty(imageUrl)) return;
         actionLabel.setText("Đổi ảnh");  // trong phiếu chỉnh sửa
         targetView.setImageTintList(null);
         Glide.with(this)
                 .load(imageUrl)
                 .placeholder(R.drawable.ic_add_a_photo)
                 .error(R.drawable.ic_add_a_photo)
+                .listener(new RequestListener<Drawable>() {
+                    @Override
+                    public boolean onLoadFailed(@Nullable GlideException e, @Nullable Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {
+                        Log.e(TAG,"Glide lỗi: "+imageUrl,e);
+                        return false;
+                    }
+                    @Override
+                    public boolean onResourceReady(@NonNull Drawable resource, @NonNull Object model, Target<Drawable> target, @NonNull DataSource dataSource, boolean isFirstResource) {
+                        return false;
+                    }
+                })
                 .into(targetView);
     }
     // tìm phong theo id và điền vào ô tkiem
@@ -423,15 +454,25 @@ public class MaintenanceReportFragment extends Fragment {
         updatePriorityUI();
         beforeImageUri = null;
         afterImageUri = null;
-        existingBeforeUrls.clear();
-        existingAfterUrls.clear();
+        //existingBeforeUrls.clear();
+        //existingAfterUrls.clear();
+        boolean isEditing = !ValidationUtils.isEmpty(editingMaintenanceId);
         // Khôi phục khung ảnh Trước/sau về icon dấu cộng mặc định và phủ lại màu chủ đạo (R.color.primary)
+        if(isEditing){
         ivBeforePhoto.setImageResource(R.drawable.ic_add_a_photo);
         ivBeforePhoto.setImageTintList(ContextCompat.getColorStateList(requireContext(),R.color.primary));
         tvBeforeAddAction.setText("+ Thêm ảnh");
         ivAfterPhoto.setImageResource(R.drawable.ic_add_a_photo);
         ivAfterPhoto.setImageTintList(ContextCompat.getColorStateList(requireContext(),R.color.primary));
         tvAfterAddAction.setText("+ Thêm ảnh");
+        } else {
+            if(!existingBeforeUrls.isEmpty()){
+                loadImage(existingBeforeUrls.get(0),ivBeforePhoto,tvBeforeAddAction);
+            }
+            if(!existingAfterUrls.isEmpty()){
+                loadImage(existingAfterUrls.get(0),ivAfterPhoto,tvAfterAddAction);
+            }
+        }
     }
     // Ktra dlieu hợp lệ
     private void validateAndSubmit() {
@@ -519,33 +560,40 @@ public class MaintenanceReportFragment extends Fragment {
             uploadAfterImageThenSave(report);
             return;
         }
-        //th2: có chọn ảnh => nén để giảm bớt dung lg và upload
-        File compressed = CloudinaryHelper.compressImage(requireContext(),beforeImageUri);
-        // qtrinh nén bị lỗi => bỏ qua upload để k bị dừng luồng
-        if(compressed==null){
-            uploadAfterImageThenSave(report);
-            return;
-        }
-        // Gọi hàm tải file ảnh đã nén lên dịch vụ lưu trữ đám mây Cloudinary (chạy bất đồng bộ)
-        CloudinaryHelper.uploadImage(compressed.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
-            @Override
-            public void onSuccess(String imageUrl) {
-                // khi cloud tải xong => trả về dg link
-                if(!ValidationUtils.isEmpty(imageUrl)){
-                    // xóa ảnh cũ(nếu ở cdo sửa) và thay = ảnh ms tải lên
-                    report.beforeImages.clear();
-                    report.beforeImages.add(imageUrl);
-                }
-                // nếu tcong up ảnh trước => tiến hành vs ảnh sau
-                uploadAfterImageThenSave(report);
-
-            }
-            @Override
-            public void onError(String errorMessage) {
-                DialogUtils.dismissLoadingDialog();
+        final Uri targetUri = beforeImageUri; //Chụp Uri trước khi chạy executor
+        imageLoaderExecutor.execute(() ->{   //Nén ảnh nền tránh block main thread
+            //th2: có chọn ảnh => nén để giảm bớt dung lg và upload
+            File compressed = CloudinaryHelper.compressImage(requireContext().getApplicationContext(),targetUri);
+            if (!isAdded()) return;
+            requireActivity().runOnUiThread(() -> {
                 if(!isAdded()) return;
-                Toast.makeText(requireContext(),"Lỗi tải ảnh trước sửa chữa: "+errorMessage,Toast.LENGTH_LONG).show();
-            }
+                // qtrinh nén bị lỗi => bỏ qua upload để k bị dừng luồng
+                if(compressed==null){
+                    uploadAfterImageThenSave(report);
+                    return;
+                }
+                // Gọi hàm tải file ảnh đã nén lên dịch vụ lưu trữ đám mây Cloudinary (chạy bất đồng bộ)
+                CloudinaryHelper.uploadImage(compressed.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
+                    @Override
+                    public void onSuccess(String imageUrl) {
+                        // khi cloud tải xong => trả về dg link
+                        if(!ValidationUtils.isEmpty(imageUrl)){
+                            // xóa ảnh cũ(nếu ở cdo sửa) và thay = ảnh ms tải lên
+                            report.beforeImages.clear();
+                            report.beforeImages.add(imageUrl);
+                        }
+                        // nếu tcong up ảnh trước => tiến hành vs ảnh sau
+                        uploadAfterImageThenSave(report);
+
+                    }
+                    @Override
+                    public void onError(String errorMessage) {
+                        DialogUtils.dismissLoadingDialog();
+                        if(!isAdded()) return;
+                        Toast.makeText(requireContext(),"Lỗi tải ảnh trước sửa chữa: "+errorMessage,Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
         });
     }
     // nén và upload ảnh sau sửa chữa
@@ -554,31 +602,37 @@ public class MaintenanceReportFragment extends Fragment {
             saveOrUpdateReport(report);
             return;
         }
+        final Uri targetUri = afterImageUri;
         // Nén ảnh Sau trước khi tải lên mạng
-        File compressed = CloudinaryHelper.compressImage(requireContext(), afterImageUri);
-        if (compressed == null) {
-            saveOrUpdateReport(report);
-            return;
-        }
-        // Đẩy ảnh Sau đã nén lên Cloudinary
-        CloudinaryHelper.uploadImage(compressed.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
-            @Override
-            public void onSuccess(String imageUrl) {
-                // Cập nhật link ảnh nghiệm thu mới vào đối tượng report
-                if (!ValidationUtils.isEmpty(imageUrl)) {
-                    report.afterImages.clear();
-                    report.afterImages.add(imageUrl);
+        imageLoaderExecutor.execute(()->{
+            File compressed = CloudinaryHelper.compressImage(requireContext(), targetUri);
+            if(!isAdded()) return;
+            requireActivity().runOnUiThread(() ->{
+                if (compressed == null) {
+                    saveOrUpdateReport(report);
+                    return;
                 }
-                // Đã có đủ link ảnh Trước và ảnh Sau -> Gọi hàm lưu toàn bộ đối tượng report xuống Database
-                saveOrUpdateReport(report);
-            }
+                // Đẩy ảnh Sau đã nén lên Cloudinary
+                CloudinaryHelper.uploadImage(compressed.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
+                    @Override
+                    public void onSuccess(String imageUrl) {
+                        // Cập nhật link ảnh nghiệm thu mới vào đối tượng report
+                        if (!ValidationUtils.isEmpty(imageUrl)) {
+                            report.afterImages.clear();
+                            report.afterImages.add(imageUrl);
+                        }
+                        // Đã có đủ link ảnh Trước và ảnh Sau -> Gọi hàm lưu toàn bộ đối tượng report xuống Database
+                        saveOrUpdateReport(report);
+                    }
 
-            @Override
-            public void onError(String errorMessage) {
-                DialogUtils.dismissLoadingDialog();
-                if (!isAdded()) return;
-                Toast.makeText(requireContext(), "Lỗi tải ảnh nghiệm thu: " + errorMessage, Toast.LENGTH_LONG).show();
-            }
+                    @Override
+                    public void onError(String errorMessage) {
+                        DialogUtils.dismissLoadingDialog();
+                        if (!isAdded()) return;
+                        Toast.makeText(requireContext(), "Lỗi tải ảnh nghiệm thu: " + errorMessage, Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
         });
     }
     // luu or cập nhật
