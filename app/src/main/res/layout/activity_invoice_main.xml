@@ -107,6 +107,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
                     android:orientation="horizontal"
                     android:visibility="visible"
                     android:weightSum="3">
@@ -115,20 +116,23 @@
                         android:id="@+id/cardKpiExpected"
                         style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1">
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="10dp">
 
                             <TextView
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                android:layout_width="match_parent"
+                                android:layout_height="28dp"
+                                android:ellipsize="end"
+                                android:gravity="center_vertical"
+                                android:maxLines="2"
                                 android:text="TỔNG THU DỰ KIẾN"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -136,9 +140,11 @@
                             <TextView
                                 android:id="@+id/tvKpiExpectedAmount"
                                 style="@style/TextAppearance.CozyKey.Number"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="62.875.000đ"
                                 android:textColor="@color/primary"
                                 android:textSize="14sp" />
@@ -149,20 +155,23 @@
                         android:id="@+id/cardKpiRecorded"
                         style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_marginHorizontal="3dp"
                         android:layout_weight="1">
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="10dp">
 
                             <TextView
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                android:layout_width="match_parent"
+                                android:layout_height="28dp"
+                                android:ellipsize="end"
+                                android:gravity="center_vertical"
+                                android:maxLines="2"
                                 android:text="ĐÃ CHỐT SỐ"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -170,9 +179,11 @@
                             <TextView
                                 android:id="@+id/tvKpiRecordedRooms"
                                 style="@style/TextAppearance.CozyKey.Number"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="12 / 15 phòng"
                                 android:textColor="@color/primary"
                                 android:textSize="14sp" />
@@ -183,20 +194,23 @@
                         android:id="@+id/cardKpiPendingIssue"
                         style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1">
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="10dp">
 
                             <TextView
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                android:layout_width="match_parent"
+                                android:layout_height="28dp"
+                                android:ellipsize="end"
+                                android:gravity="center_vertical"
+                                android:maxLines="2"
                                 android:text="SỰ CỐ CHỜ XỬ LÝ"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -204,9 +218,11 @@
                             <TextView
                                 android:id="@+id/tvKpiPendingIssues"
                                 style="@style/TextAppearance.CozyKey.Number"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="02 phiếu"
                                 android:textColor="@color/error"
                                 android:textSize="14sp" />
@@ -220,6 +236,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
                     android:orientation="horizontal"
                     android:visibility="gone"
                     android:weightSum="3">
@@ -228,20 +245,21 @@
                         android:id="@+id/cardStatUncollected"
                         style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1">
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="10dp">
 
                             <TextView
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:maxLines="1"
                                 android:text="CHƯA THU"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -249,9 +267,10 @@
                             <TextView
                                 android:id="@+id/tvStatUncollectedAmount"
                                 style="@style/TextAppearance.CozyKey.Number"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:maxLines="1"
                                 android:text="15.2M"
                                 android:textColor="@color/error"
                                 android:textSize="14sp" />
@@ -259,9 +278,10 @@
                             <TextView
                                 android:id="@+id/tvStatUncollectedSub"
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
+                                android:maxLines="1"
                                 android:text="3 hóa đơn"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -271,20 +291,21 @@
                         android:id="@+id/cardStatCollected"
                         style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_marginHorizontal="3dp"
                         android:layout_weight="1">
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="10dp">
 
                             <TextView
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:maxLines="1"
                                 android:text="ĐÃ THU"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -292,9 +313,10 @@
                             <TextView
                                 android:id="@+id/tvStatCollectedAmount"
                                 style="@style/TextAppearance.CozyKey.Number"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:maxLines="1"
                                 android:text="42.5M"
                                 android:textColor="@color/primary"
                                 android:textSize="14sp" />
@@ -302,9 +324,10 @@
                             <TextView
                                 android:id="@+id/tvStatCollectedSub"
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
+                                android:maxLines="1"
                                 android:text="9 hóa đơn"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -314,20 +337,21 @@
                         android:id="@+id/cardStatUnrecorded"
                         style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1">
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="10dp">
 
                             <TextView
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:maxLines="1"
                                 android:text="CHƯA CHỐT"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -335,9 +359,10 @@
                             <TextView
                                 android:id="@+id/tvStatUnrecordedRooms"
                                 style="@style/TextAppearance.CozyKey.Number"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:maxLines="1"
                                 android:text="2 phòng"
                                 android:textColor="@color/primary"
                                 android:textSize="14sp" />
@@ -345,9 +370,10 @@
                             <TextView
                                 android:id="@+id/tvStatUnrecordedSub"
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
+                                android:maxLines="1"
                                 android:text="Điện nước"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -766,6 +792,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
+                    android:baselineAligned="false"
                     android:orientation="horizontal"
                     android:weightSum="2">
 
@@ -773,20 +800,21 @@
                         android:id="@+id/cardCollectedActual"
                         style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1">
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="12dp">
 
                             <TextView
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:maxLines="1"
                                 android:text="THỰC THU THỰC TẾ"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
@@ -794,9 +822,10 @@
                             <TextView
                                 android:id="@+id/tvCollectedAmount"
                                 style="@style/TextAppearance.CozyKey.Number"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:maxLines="1"
                                 android:text="52.450.000 đ"
                                 android:textColor="@color/primary"
                                 android:textSize="16sp" />
@@ -804,9 +833,11 @@
                             <TextView
                                 android:id="@+id/tvCollectedNote"
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="2"
                                 android:text="12 phòng hoàn tất (Đạt 83.4%)"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -816,20 +847,21 @@
                         android:id="@+id/cardOutstandingDebt"
                         style="@style/Widget.CozyKey.Card"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="match_parent"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1">
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="12dp">
 
                             <TextView
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:maxLines="1"
                                 android:text="CÔNG NỢ TỒN ĐỌNG"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
@@ -837,9 +869,10 @@
                             <TextView
                                 android:id="@+id/tvDebtAmount"
                                 style="@style/TextAppearance.CozyKey.Number"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:maxLines="1"
                                 android:text="10.425.000 đ"
                                 android:textColor="@color/error"
                                 android:textSize="16sp" />
@@ -847,9 +880,11 @@
                             <TextView
                                 android:id="@+id/tvDebtNote"
                                 style="@style/TextAppearance.CozyKey.Caption"
-                                android:layout_width="wrap_content"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="2"
                                 android:text="3 phòng còn nợ"
                                 android:textColor="@color/error"
                                 android:textSize="11sp" />

@@ -971,7 +971,7 @@ public class MeterBillingActivity extends AppCompatActivity {
                 .append("TỔNG CỘNG: ").append(formatVnd(lastGrandTotal));
         if (includeVietQr) {
             if (!TextUtils.isEmpty(bankName) || !TextUtils.isEmpty(bankAccountNumber)) {
-                sb.append("\nThanh toán: ");
+                sb.append("\nSố tài khoản thụ hưởng: ");
                 if (!TextUtils.isEmpty(bankName)) sb.append(bankName);
                 if (!TextUtils.isEmpty(bankAccountNumber)) {
                     if (!TextUtils.isEmpty(bankName)) sb.append(" - ");
