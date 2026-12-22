@@ -264,21 +264,38 @@ public class InvoiceMainActivity extends AppCompatActivity {
         });
     }
 
+
     private void openMaintenanceFragment(@NonNull Fragment fragment, @Nullable Bundle args) {
-        Bundle finalArgs = args != null ? new Bundle(args) : new Bundle();
+        Bundle finalArgs = new Bundle();
+        // Giữ lại arguments được tạo từ newInstance()
+        Bundle existingArgs = fragment.getArguments();
+        if (existingArgs != null) {
+            finalArgs.putAll(existingArgs);
+        }
+        // Bổ sung arguments truyền từ bên ngoài
+        if (args != null) {
+            finalArgs.putAll(args);
+        }
         boolean isAdmin = ROLE_ADMIN.equalsIgnoreCase(currentRole);
         finalArgs.putBoolean(IntentsKey.EXTRA_IS_ADMIN, isAdmin);
-        finalArgs.putString(IntentsKey.EXTRA_USER_ROLE, isAdmin ? "ADMIN" : "EMP");
-        if (!TextUtils.isEmpty(selectedBuildingId) && !finalArgs.containsKey(IntentsKey.EXTRA_BUILDING_ID)) {
-            finalArgs.putString(IntentsKey.EXTRA_BUILDING_ID, selectedBuildingId);
-        }
-        fragment.setArguments(finalArgs);
+        finalArgs.putString(
+                IntentsKey.EXTRA_USER_ROLE,
+                isAdmin ? "ADMIN" : "EMP"
+        );
 
+        if (!TextUtils.isEmpty(selectedBuildingId)
+                && !finalArgs.containsKey(IntentsKey.EXTRA_BUILDING_ID)) {
+            finalArgs.putString(
+                    IntentsKey.EXTRA_BUILDING_ID,
+                    selectedBuildingId
+            );
+        }
+
+        fragment.setArguments(finalArgs);
         int containerId = resolveFragmentContainerId();
         if (fragmentOverlayContainer != null) {
             fragmentOverlayContainer.setVisibility(View.VISIBLE);
         }
-
         getSupportFragmentManager()
                 .beginTransaction()
                 .replace(containerId, fragment)
