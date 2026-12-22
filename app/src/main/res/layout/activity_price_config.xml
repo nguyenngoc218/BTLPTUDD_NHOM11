@@ -474,10 +474,10 @@
 
                         <ImageView
                             android:id="@+id/iv_qr_code"
-                            android:layout_width="100dp"
-                            android:layout_height="100dp"
-                            android:src="@drawable/ic_qr_code"
-                            app:tint="@color/primary" />
+                            android:layout_width="120dp"
+                            android:layout_height="120dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_qr_code" />
 
                         <Button
                             android:id="@+id/btn_upload_qr"
