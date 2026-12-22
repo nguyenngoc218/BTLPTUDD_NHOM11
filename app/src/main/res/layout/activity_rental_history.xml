@@ -14,26 +14,50 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <include
-            android:id="@+id/layoutHeaderCommon"
-            layout="@layout/layout_header_common" />
+        <!-- HEADER CHUNG + NÚT BACK & TIÊU ĐỀ CÙNG HÀNG -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-        <!-- Nút back lớn hơn, đặt đè góc trên bên trái thanh header mà không sửa layout_header_common.xml -->
-        <ImageButton
-            android:id="@+id/btnBackAdminTenants"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="10dp"
-            android:layout_marginTop="-80dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_nut_back" />
+            <include
+                android:id="@+id/layoutHeaderCommon"
+                layout="@layout/layout_header_common" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp">
+
+                <ImageButton
+                    android:id="@+id/btnBackAdminTenants"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:padding="8dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_nut_back" />
+
+                <TextView
+                    android:id="@+id/tvAdminTenantsTitle"
+                    style="@style/TextAppearance.CozyKey.Headline"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Lịch Sử Thuê Phòng"
+                    android:textSize="18sp" />
+            </LinearLayout>
+        </FrameLayout>
 
         <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="32dp"
             android:layout_weight="1"
             android:fillViewport="true">
 
@@ -88,21 +112,13 @@
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
-                <!-- Tiêu đề chính & mô tả ngắn -->
-                <TextView
-                    android:id="@+id/tvAdminTenantsTitle"
-                    style="@style/TextAppearance.CozyKey.Headline"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Lịch Sử Thuê Phòng" />
-
+                <!-- Mô tả ngắn -->
                 <TextView
                     android:id="@+id/tvAdminTenantsSubtitle"
                     style="@style/TextAppearance.CozyKey.Body"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
                     android:text="Lịch sử thuê phòng, định vị phòng &amp; lịch sử lưu trú"
                     android:textColor="@color/text_secondary" />
 
