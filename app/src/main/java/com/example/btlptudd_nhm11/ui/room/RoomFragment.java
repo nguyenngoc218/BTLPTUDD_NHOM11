@@ -509,8 +509,34 @@ public class RoomFragment extends Fragment {
             return;
         }
         if (ValidationUtils.isEmpty(price) || ValidationUtils.isEmpty(deposit)){
-            edtRoomName.setError("Vui lòng nhập đày đủ giá và tiền cọc của phòng trọ!");
+            edtRoomPrice.setError("Vui lòng nhập đầy đủ giá tiền của phòng trọ!");
+            edtRoomDeposit.setError("Vui lòng nhập đầy đủ giá tiền cọc của phòng trọ!");
             return;
+        }
+        // Kiểm tra trùng tên phòng trong cùng tòa nhà
+        if (edidtingRoom == null) {
+            if (cloneCount == 1) {
+                if (isDuplicateRoomName(name, null)) {
+                    edtRoomName.setError("Tên phòng \"" + name + "\" đã tồn tại trong tòa nhà này!");
+                    edtRoomName.requestFocus();
+                    return;
+                }
+            } else {
+                for (int i = 1; i <= cloneCount; i++) {
+                    String clonedName = name + " (" + i + " )";
+                    if (isDuplicateRoomName(clonedName, null)) {
+                        edtRoomName.setError("Tên phòng \"" + clonedName + "\" đã tồn tại!");
+                        edtRoomName.requestFocus();
+                        return;
+                    }
+                }
+            }
+        } else {
+            if (isDuplicateRoomName(name, edidtingRoom.roomId)) {
+                edtRoomName.setError("Tên phòng \"" + name + "\" đã được dùng cho phòng khác!");
+                edtRoomName.requestFocus();
+                return;
+            }
         }
         // chuyển chuỗi số => kiểu số thực
         double price1 = Double.parseDouble(price);
@@ -695,5 +721,19 @@ public class RoomFragment extends Fragment {
             applyFilters();
         });
         layoutFloorChips.addView(chip);  // cho chip vào layout
+    }
+    //Kiểm tra trùng tên phòng trong cùng tòa nhà (không phân biệt hoa/thường)
+    private boolean isDuplicateRoomName(String candidateName, @Nullable String excludeRoomId) {
+        if (candidateName == null) return false;
+        String normalized = candidateName.trim().toLowerCase();
+        for (Room r : allRooms) {
+            if (excludeRoomId != null && excludeRoomId.equals(r.roomId)) {
+                continue;
+            }
+            if (r.roomName != null && r.roomName.trim().toLowerCase().equals(normalized)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
