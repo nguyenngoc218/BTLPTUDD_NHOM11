@@ -9,6 +9,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -18,9 +19,11 @@ import androidx.fragment.app.Fragment;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.bumptech.glide.Glide;
 import com.example.btlptudd_nhm11.InvoiceMainActivity;
 import com.example.btlptudd_nhm11.MainActivity;
 import com.example.btlptudd_nhm11.R;
+import com.example.btlptudd_nhm11.core.constants.FirestoreCollections;
 import com.example.btlptudd_nhm11.core.firebase.OverviewRepository;
 import com.example.btlptudd_nhm11.core.firebase.StatisticsRepository;
 import com.example.btlptudd_nhm11.core.models.Building;
@@ -37,7 +40,9 @@ import com.example.btlptudd_nhm11.ui.statistics.RevenueBarChartView;
 import com.example.btlptudd_nhm11.ui.statistics.StatisticsFragment;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.firebase.Firebase;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -51,6 +56,7 @@ public class OverviewFragment extends Fragment {
     // dữ liệu bản ms nhất
     private OverviewRepository.OverviewSummary latestSummary;
     private String selectedBuildingId = null; // null cho lọc Tất cả tòa nhà
+    private ImageView ivAdminAvatar;
     private TextView tvAdminName, tvAdminMeta, tvBuildingCountBadge;
     private LinearLayout layoutBuildingChips;
     private TextView tvRentedRooms, tvOccupancyChip, tvVacantRooms, tvMaintenanceRooms, tvMaintenanceRoomsNote;
@@ -83,6 +89,7 @@ public class OverviewFragment extends Fragment {
     }
 
     private void initViews(View view) {
+        ivAdminAvatar = view.findViewById(R.id.ivAdminAvatar);
         tvAdminName = view.findViewById(R.id.tvAdminName);
         tvAdminMeta = view.findViewById(R.id.tvAdminMeta);
         tvBuildingCountBadge = view.findViewById(R.id.tvBuildingCountBadge);
@@ -195,11 +202,14 @@ public class OverviewFragment extends Fragment {
         DialogUtils.showLoadingDialog(requireContext(),"Đang tải tổng quan...");
         boolean isAdmin = sessionManager.isAdmin();
         String currentUserId = sessionManager.getCurrentUserId();
+        //  Nếu SessionManager bị rỗng/null, lấy trực tiếp UID từ FirebaseAuth
         if (currentUserId == null) {
             currentUserId = FirebaseAuth.getInstance().getCurrentUser() != null
                     ? FirebaseAuth.getInstance().getCurrentUser().getUid()
-                    : "";
+                    : ""; // Trả về chuỗi rỗng nếu chưa đăng nhập để tránh NullPointerException ở các bước sau
         }
+        loadAdminAvatar(currentUserId); //    //Tải ảnh đại diện (Avatar) của người dùng từ Firestore lên góc màn hình
+        // Gọi Repository để lấy số liệu thống kê tổng quan dựa theo quyền (isAdmin) và UID
         overviewRepository.loadOverview(isAdmin, currentUserId, new OverviewRepository.OnOverviewLoadedListener() {
             @Override
             public void onSuccess(OverviewRepository.OverviewSummary summary) {
@@ -217,6 +227,32 @@ public class OverviewFragment extends Fragment {
                 Toast.makeText(requireContext(),"Lỗi tải tổng quan: "+e.getMessage(),Toast.LENGTH_LONG).show();
             }
         });
+    }
+//  Truy vấn thông tin người dùng trên Cloud Firestore theo UID để lấy link ảnh đại diện (avatarUrl)
+    private void loadAdminAvatar(String currentUserId) {
+        if (!isAdded() || ivAdminAvatar == null || TextUtils.isEmpty(currentUserId)) return;
+        // Truy cập Firestore -> vào bảng USERS -> tìm đúng document có ID trùng với currentUserUrl -> gọi get() lấy dữ liệu 1 lần
+        FirebaseFirestore.getInstance()
+                .collection(FirestoreCollections.USERS)
+                .document(currentUserId)
+                .get()
+                .addOnSuccessListener(doc -> {
+                    if (!isAdded() || ivAdminAvatar == null || !doc.exists()) return;
+                    // lấy gtri trường "avatarUrl" từ document Firestore
+                    String avatarUrl = doc.getString("avatarUrl");
+                    // chỉ tải ảnh lên nếu link ảnh hop le
+                    if (!TextUtils.isEmpty(avatarUrl)) {
+                        // xóa lớp màu phủ ban đầu
+                        ivAdminAvatar.setImageTintList(null);
+                        ivAdminAvatar.setPadding(0, 0, 0, 0);
+                        Glide.with(this)
+                                .load(avatarUrl)
+                                .circleCrop()
+                                .placeholder(R.drawable.ic_account)
+                                .error(R.drawable.ic_account)
+                                .into(ivAdminAvatar);
+                    }
+                });
     }
 
     @Override
