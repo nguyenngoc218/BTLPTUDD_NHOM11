@@ -38,6 +38,7 @@ import com.example.btlptudd_nhm11.core.models.Contract;
 import com.example.btlptudd_nhm11.core.models.Invoice;
 import com.example.btlptudd_nhm11.core.models.PriceConfig;
 import com.example.btlptudd_nhm11.core.models.Room;
+import com.example.btlptudd_nhm11.core.models.ServiceItem;
 import com.example.btlptudd_nhm11.core.models.Tenant;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
 import com.example.btlptudd_nhm11.core.utils.FormatUtils;
@@ -1010,7 +1011,24 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
             );
         }
     }
+    private double findServicePriceByKeywords(@Nullable PriceConfig config, String... keywords) {
+        if (config == null || config.services == null || config.services.isEmpty()) {
+            return 0.0;
+        }
+        for (ServiceItem item : config.services) {
+            if (item == null || !item.active) continue;
+            String name = safeText(item.name).toLowerCase(Locale.ROOT);
+            String unit = safeText(item.unit).toLowerCase(Locale.ROOT);
 
+            for (String kw : keywords) {
+                String k = kw.toLowerCase(Locale.ROOT);
+                if (name.contains(k) || unit.contains(k)) {
+                    return Math.max(0.0, item.price);
+                }
+            }
+        }
+        return 0.0;
+    }
     private void renderAllUi() {
         boolean isOccupied = STATUS_OCCUPIED.equals(room.status);
 
@@ -1053,18 +1071,28 @@ public class RoomTenantDetailActivity extends AppCompatActivity {
         tvRoomDescription.setText(safeText(room.description));
         tvRoomArea.setText(formatArea(room.area));
         tvRoomStructureNote.setText("Khép kín");
-        tvRoomRentPrice.setText(formatShortMillion(room.roomPrice));
-        tvRoomDeposit.setText(formatShortMillion(room.deposit));
+
+        double effectiveRoomPrice = room.roomPrice > 0 ? room.roomPrice : priceConfig.defaultRoomPrice;
+        double effectiveDeposit = room.deposit > 0 ? room.deposit : priceConfig.defaultDeposit;
+        tvRoomRentPrice.setText(formatShortMillion(effectiveRoomPrice));
+        tvRoomDeposit.setText(formatShortMillion(effectiveDeposit));
         if (isAddTenantMode || !isOccupied) {
-            tvRoomDepositNote.setText(room.deposit > 0 ? "Chưa nộp" : "Không cọc");
+            tvRoomDepositNote.setText(effectiveDeposit > 0 ? "Chưa nộp" : "Không cọc");
         } else {
-            tvRoomDepositNote.setText(room.deposit > 0 ? "Đã nộp" : "Không cọc");
+            tvRoomDepositNote.setText(effectiveDeposit > 0 ? "Đã nộp" : "Không cọc");
         }
 
-        tvElectricRate.setText(FormatUtils.formatCurrency(priceConfig.electricityPrice) + "/kWh");
-        tvWaterRate.setText(FormatUtils.formatCurrency(priceConfig.waterPrice) + "/m³");
-        tvWifiCleaningRate.setText(FormatUtils.formatCurrency(150000) + "/th");
-        tvParkingRate.setText(FormatUtils.formatCurrency(100000) + "/th");
+        double electricRate = priceConfig.electricityPrice > 0 ? priceConfig.electricityPrice : 0.0;
+        double waterRate = priceConfig.waterPrice > 0 ? priceConfig.waterPrice : 0.0;
+        double wifiCleaningRate = findServicePriceByKeywords(
+                priceConfig, "wifi", "internet", "vệ sinh", "rác", "dịch vụ");
+        double parkingRate = findServicePriceByKeywords(
+                priceConfig, "xe", "gửi xe", "đỗ xe");
+
+        tvElectricRate.setText(FormatUtils.formatCurrency(electricRate) + "/kWh");
+        tvWaterRate.setText(FormatUtils.formatCurrency(waterRate) + "/m³");
+        tvWifiCleaningRate.setText(FormatUtils.formatCurrency(wifiCleaningRate) + "/th");
+        tvParkingRate.setText(FormatUtils.formatCurrency(parkingRate) + "/th");
 
         if (isAddTenantMode) {
             layoutTenantFormSection.setVisibility(View.VISIBLE);
