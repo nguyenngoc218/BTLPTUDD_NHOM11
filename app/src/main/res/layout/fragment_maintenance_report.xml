@@ -10,6 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_header_gradient"
+        android:paddingBottom="13dp"
         app:elevation="0dp">
 
         <com.google.android.material.appbar.MaterialToolbar
@@ -29,6 +30,7 @@
                     android:id="@+id/btnBack"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
+                    android:layout_marginTop="11dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Quay lại"
                     android:padding="8dp"
@@ -42,6 +44,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
                     android:layout_weight="1"
+                    android:paddingTop="19dp"
                     android:text="Quản lý bảo trì &amp; Hỏng hóc"
                     android:textColor="@color/primary" />
             </LinearLayout>

@@ -83,6 +83,11 @@ public class RevenueBarChartView extends View {
         emptyPaint.setColor(ContextCompat.getColor(context,R.color.text_muted));
         emptyPaint.setTextSize(12f * scaledDensity);
         emptyPaint.setTextAlign(Paint.Align.CENTER);
+        // kểu chữ cho gtri các cột
+        valuePaint.setColor(ContextCompat.getColor(context, R.color.text_primary));
+        valuePaint.setTextSize(14f * scaledDensity);
+        valuePaint.setTextAlign(Paint.Align.CENTER);
+        valuePaint.setFakeBoldText(true);
     }
     // cập nhật ds cột ms
     public void setData(List<BarItem> newItem){
@@ -115,7 +120,7 @@ public class RevenueBarChartView extends View {
         }
         // tính taosn vùng vẽ biểu đồ sau khi trừ lề trên-dưới-ngang
         float density = getResources().getDisplayMetrics().density;
-        float topPadding = 22f * density;
+        float topPadding = 28f * density;
         float bottomPadding = 24f * density;
         float horizontalPadding = 8f * density;
         float chartTop = topPadding;  // dùng cho vt doanh thu ;xđ toọa độ Y biên trên cùng (cột cao nhâts có thể) (
