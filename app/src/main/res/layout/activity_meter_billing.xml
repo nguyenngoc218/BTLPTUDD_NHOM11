@@ -58,10 +58,14 @@
                 <TextView
                     android:id="@+id/tvTopUserBadge"
                     style="@style/TextAppearance.CozyKey.Caption"
-                    android:layout_width="34dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="34dp"
+                    android:minWidth="34dp"
                     android:background="@drawable/bg_pill_secondary"
+                    android:ellipsize="end"
                     android:gravity="center"
+                    android:maxLines="1"
+                    android:paddingHorizontal="10dp"
                     android:text="NV"
                     android:textColor="@color/primary"
                     android:textStyle="bold" />

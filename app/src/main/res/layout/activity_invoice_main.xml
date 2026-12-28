@@ -25,7 +25,6 @@
                 android:id="@+id/headerCommonContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-
                 <include
                     android:id="@+id/layoutHeaderCommon"
                     layout="@layout/layout_header_common" />
@@ -37,8 +36,8 @@
                     android:layout_gravity="bottom"
                     android:orientation="vertical"
                     android:paddingHorizontal="16dp"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="12dp">
+                    android:paddingTop="32dp"
+                    android:paddingBottom="16dp">
 
                     <TextView
                         android:id="@+id/tvShortcutPaymentHistoryTop"
