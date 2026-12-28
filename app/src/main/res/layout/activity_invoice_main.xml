@@ -79,16 +79,6 @@
                             android:text="Tòa A • 06/2025"
                             android:textSize="11sp" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvDashboardSubtitle"
-                        style="@style/TextAppearance.CozyKey.Caption"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text="Tổng hợp vận hành, công nợ &amp; chi phí chu kỳ 06/2025" />
                 </LinearLayout>
             </FrameLayout>
 
