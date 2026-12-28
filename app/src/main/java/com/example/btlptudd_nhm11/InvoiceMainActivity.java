@@ -35,6 +35,7 @@ import com.example.btlptudd_nhm11.core.firebase.FirebaseHelper;
 import com.example.btlptudd_nhm11.core.models.Building;
 import com.example.btlptudd_nhm11.core.models.Invoice;
 import com.example.btlptudd_nhm11.core.models.Maintenance;
+import com.example.btlptudd_nhm11.core.models.Contract;
 import com.example.btlptudd_nhm11.core.models.Payment;
 import com.example.btlptudd_nhm11.core.models.Room;
 import com.example.btlptudd_nhm11.core.models.UtilityReading;
@@ -51,6 +52,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.Timestamp;
 
 import java.util.Calendar;
 import java.text.NumberFormat;
@@ -160,6 +162,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
     private final List<UtilityReading> allReadings = new ArrayList<>();
     private final List<Invoice> allInvoices = new ArrayList<>();
     private final List<Payment> allPayments = new ArrayList<>();
+    private final List<Contract> allContracts = new ArrayList<>();
     private final List<Maintenance> allMaintenances = new ArrayList<>();
 
     private final Map<String, Building> buildingMap = new HashMap<>();
@@ -418,6 +421,7 @@ public class InvoiceMainActivity extends AppCompatActivity {
             buildingMap.clear();
             allRooms.clear();
             roomMap.clear();
+            allContracts.clear(); // <-- THÊM
             allReadings.clear();
             allInvoices.clear();
             allPayments.clear();
@@ -427,12 +431,12 @@ public class InvoiceMainActivity extends AppCompatActivity {
         private void fetchDependentDataForBuildings(List<String> userBuildingIds, int gen) {
             allRooms.clear();
             roomMap.clear();
+            allContracts.clear(); // <-- THÊM
             allReadings.clear();
             allInvoices.clear();
             allPayments.clear();
             allMaintenances.clear();
 
-            // Chia nhỏ mảng buildingIds tối đa 10 phần tử cho query whereIn
             List<List<String>> chunks = partitionList(userBuildingIds, 10);
             int totalChunks = chunks.size();
 
@@ -461,6 +465,33 @@ public class InvoiceMainActivity extends AppCompatActivity {
                         .addOnFailureListener(e -> {
                             if (gen != syncVersion.get()) return;
                             if (roomsDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        });
+            }
+
+            // <-- THÊM: kéo hợp đồng để biết phòng đang thuê hoặc vừa trả trong kỳ
+            AtomicInteger contractsDone = new AtomicInteger(0);
+            for (List<String> chunk : chunks) {
+                db.collection(FirestoreCollections.CONTRACTS)
+                        .whereIn("buildingId", chunk)
+                        .get()
+                        .addOnSuccessListener(query -> {
+                            if (gen != syncVersion.get()) return;
+                            for (DocumentSnapshot doc : query.getDocuments()) {
+                                Contract c = doc.toObject(Contract.class);
+                                if (c == null) continue;
+                                synchronized (allContracts) {
+                                    allContracts.add(c);
+                                }
+                            }
+                            if (contractsDone.incrementAndGet() == totalChunks) {
+                                refreshAllSections();
+                            }
+                        })
+                        .addOnFailureListener(e -> {
+                            if (gen != syncVersion.get()) return;
+                            if (contractsDone.incrementAndGet() == totalChunks) {
                                 refreshAllSections();
                             }
                         });
@@ -637,21 +668,6 @@ public class InvoiceMainActivity extends AppCompatActivity {
                     showFeedback("Lỗi xóa phiếu bảo trì: " + (e != null ? e.getMessage() : ""));
                 }
             });
-        }
-    }
-
-    private void rebuildReadingMap() {
-        readingByRoomMap.clear();
-        Map<String, Integer> bestPeriodByRoom = new HashMap<>();
-        for (UtilityReading ur : allReadings) {
-            if (ur == null || TextUtils.isEmpty(ur.roomId)) continue;
-            String key = ur.roomId.trim();
-            int periodKey = ur.year * 100 + ur.month;
-            Integer prevKey = bestPeriodByRoom.get(key);
-            if (prevKey == null || periodKey >= prevKey) {
-                bestPeriodByRoom.put(key, periodKey);
-                readingByRoomMap.put(key, ur);
-            }
         }
     }
 
@@ -929,6 +945,22 @@ public class InvoiceMainActivity extends AppCompatActivity {
         layoutKpiStaffOperations.setVisibility(isAdmin ? View.GONE : View.VISIBLE);
         applyBottomNavMenu();
     }
+    private void rebuildReadingMap() {
+        readingByRoomMap.clear();
+        Map<String, Integer> bestPeriodByRoom = new HashMap<>();
+        synchronized (allReadings) {
+            for (UtilityReading ur : allReadings) {
+                if (ur == null || TextUtils.isEmpty(ur.roomId)) continue;
+                String key = ur.roomId.trim();
+                int periodKey = ur.year * 100 + ur.month;
+                Integer prevKey = bestPeriodByRoom.get(key);
+                if (prevKey == null || periodKey >= prevKey) {
+                    bestPeriodByRoom.put(key, periodKey);
+                    readingByRoomMap.put(key, ur);
+                }
+            }
+        }
+    }
     private void refreshAllSections() {
         rebuildReadingMap();
 
@@ -946,9 +978,14 @@ public class InvoiceMainActivity extends AppCompatActivity {
     }
 
     private void refreshMeterSection() {
+        int targetMonth = getCurrentBillingMonth();
+        int targetYear = getCurrentBillingYear();
+
         List<Room> pendingRooms = new ArrayList<>();
         for (Room room : allRooms) {
             if (!matchesBuilding(room.buildingId, room.roomId)) continue;
+            if (!isRoomEligibleForBilling(room, targetMonth, targetYear)) continue;
+
             UtilityReading reading = room.roomId != null ? readingByRoomMap.get(room.roomId.trim()) : null;
             boolean isRecorded = reading != null
                     && (reading.newElectricIndex > reading.oldElectricIndex || reading.newWaterIndex > reading.oldWaterIndex);
@@ -1083,10 +1120,14 @@ public class InvoiceMainActivity extends AppCompatActivity {
     }
 
     private int countRecordedOrInvoicedRooms() {
+        int targetMonth = getCurrentBillingMonth();
+        int targetYear = getCurrentBillingYear();
         Set<String> countedRoomKeys = new HashSet<>();
 
         for (Room room : allRooms) {
             if (!matchesBuilding(room.buildingId, room.roomId)) continue;
+            if (!isRoomEligibleForBilling(room, targetMonth, targetYear)) continue;
+
             String key = getRoomKey(room.roomId, room.roomName);
             UtilityReading reading = room.roomId != null ? readingByRoomMap.get(room.roomId.trim()) : null;
             boolean hasRecordedMeter = reading != null
@@ -1173,11 +1214,75 @@ public class InvoiceMainActivity extends AppCompatActivity {
     }
 
     private int countRoomsInSelectedBuilding() {
+        int targetMonth = getCurrentBillingMonth();
+        int targetYear = getCurrentBillingYear();
         int count = 0;
         for (Room r : allRooms) {
-            if (matchesBuilding(r.buildingId, r.roomId)) count++;
+            if (matchesBuilding(r.buildingId, r.roomId)
+                    && isRoomEligibleForBilling(r, targetMonth, targetYear)) {
+                count++;
+            }
         }
         return count;
+    }
+
+    private int getCurrentBillingMonth() {
+        return Calendar.getInstance().get(Calendar.MONTH) + 1;
+    }
+
+    private int getCurrentBillingYear() {
+        return Calendar.getInstance().get(Calendar.YEAR);
+    }
+
+    private boolean isRoomEligibleForBilling(Room room, int targetMonth, int targetYear) {
+        if (room == null) return false;
+
+        // 1. Đang có hợp đồng / người thuê
+        if (!TextUtils.isEmpty(room.currentContractId)) {
+            return true;
+        }
+
+        String roomId = room.roomId != null ? room.roomId.trim() : "";
+        if (roomId.isEmpty()) return false;
+
+        boolean hasActiveContract = false;
+        boolean vacatedInTargetCycle = false;
+
+        Calendar cal = Calendar.getInstance();
+        synchronized (allContracts) {
+            for (Contract c : allContracts) {
+                if (c == null || TextUtils.isEmpty(c.roomId)) continue;
+                if (!roomId.equalsIgnoreCase(c.roomId.trim())) continue;
+
+                if ("ACTIVE".equalsIgnoreCase(c.status)) {
+                    hasActiveContract = true;
+                    break;
+                }
+                // Đổi c.endDate nếu model Contract dùng tên field khác (vd: terminatedAt / Date)
+                if (c.endDate != null) {
+                    cal.setTime(c.endDate.toDate());
+                    int endMonth = cal.get(Calendar.MONTH) + 1;
+                    int endYear = cal.get(Calendar.YEAR);
+                    if (endMonth == targetMonth && endYear == targetYear) {
+                        vacatedInTargetCycle = true;
+                    }
+                }
+            }
+        }
+
+        if (hasActiveContract) return true;
+        if (!vacatedInTargetCycle) return false;
+
+        // 2. Đã trả phòng trong kỳ này -> chỉ giữ nếu chưa có hóa đơn kỳ đó
+        synchronized (allInvoices) {
+            for (Invoice inv : allInvoices) {
+                if (inv != null && isSameRoom(room, inv.roomId)
+                        && inv.month == targetMonth && inv.year == targetYear) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private String getSelectedBuildingName() {
