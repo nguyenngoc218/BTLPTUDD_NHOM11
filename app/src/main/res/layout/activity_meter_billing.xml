@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="16dp"
-            android:paddingTop="12dp">
+            android:paddingTop="40dp">
 
             <!-- DÒNG ĐẦU TIÊN: NÚT MŨI TÊN QUAY LẠI + TIÊU ĐỀ GHI CHỈ SỐ ĐIỆN NƯỚC -->
             <LinearLayout
