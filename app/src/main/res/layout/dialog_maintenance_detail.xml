@@ -83,7 +83,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_input"
+                android:background="@drawable/bg_pill_stat_secondary"
                 android:orientation="vertical"
                 android:padding="12dp">
 
@@ -224,7 +224,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:background="@drawable/bg_input"
+                android:background="@drawable/bg_pill_stat_secondary"
                 android:orientation="vertical"
                 android:padding="12dp">
 
@@ -301,7 +301,7 @@
                     android:layout_height="104dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_chip_unselected"
+                    android:background="@drawable/bg_pill_stat_secondary"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:padding="8dp">
@@ -321,7 +321,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="1. Trước khi sửa"
-                        android:textColor="@color/text_primary"
+                        android:textColor="@color/error"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -331,7 +331,7 @@
                     android:layout_height="104dp"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_pill_secondary"
+                    android:background="@drawable/bg_pill_stat_secondary"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:padding="8dp">
@@ -343,7 +343,7 @@
                         android:layout_weight="1"
                         android:scaleType="centerInside"
                         android:src="@drawable/ic_add_a_photo"
-                        app:tint="@color/primary" />
+                        app:tint="@color/text_muted" />
 
                     <TextView
                         style="@style/TextAppearance.CozyKey.Caption"
@@ -351,7 +351,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="2. Sau nghiệm thu"
-                        android:textColor="@color/primary"
+                        android:textColor="@color/success"
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>

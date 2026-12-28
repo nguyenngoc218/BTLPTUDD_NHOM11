@@ -1,12 +1,16 @@
 package com.example.btlptudd_nhm11.ui.maintenance;
 
+import android.app.Dialog;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.EditText;
@@ -24,6 +28,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.firebase.MaintenanceRepository;
 import com.example.btlptudd_nhm11.core.firebase.RoomRepository;
@@ -44,6 +52,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MaintenanceReportFragment extends Fragment {
+    private boolean isBeforePhotoRemoved = false;
+    private boolean isAfterPhotoRemoved = false;
+    private static final String TAG = "MaintenanceReport"; // Tag log phục vụ debug ảnh
     private static final String ARG_BUILDING_ID = IntentsKey.EXTRA_BUILDING_ID;
     private static final String ARG_BUILDING_NAME = IntentsKey.EXTRA_BUILDING_NAME;
     private static final String ARG_ROOM_ID = IntentsKey.EXTRA_ROOM_ID;
@@ -87,6 +98,7 @@ public class MaintenanceReportFragment extends Fragment {
         if (uri == null || !isAdded()) return;  // uri=null : ng dùng mở thư vện nhưng bấm  back (k chọn ảnh)  => thoát hàm
         if (isPickingBefore){  // phân biệt ng dungf đang ấn chọn ô ảnh trc hay sau
             beforeImageUri=uri; // lưu dg dẫn vào uri
+            isBeforePhotoRemoved = false;
             ivBeforePhoto.setImageTintList(null); // bỏ lớp màu trong ô add ảnh
             Glide.with(this)  // Gắn vòng đời tải ảnh theo Fragment hiện tại
                     .load(uri)    //Nạp đường dẫn ảnh cục bộ (Uri) vừa chọn từ thư viện
@@ -94,6 +106,7 @@ public class MaintenanceReportFragment extends Fragment {
             tvBeforeAddAction.setText("Đã chọn ảnh");
         } else { //nếu chọn ô ảnh sau
             afterImageUri = uri;
+            isAfterPhotoRemoved = false;
             ivAfterPhoto.setImageTintList(null);
             Glide.with(this)
                     .load(uri)
@@ -150,8 +163,10 @@ public class MaintenanceReportFragment extends Fragment {
         setupEvents();
         updatePriorityUI();
         // Chỉ tải danh sách phòng nếu buildingId không rỗng
-        if (!ValidationUtils.isEmpty(buildingId)){
-            loadRoomsAndExistingReport();
+        if(!ValidationUtils.isEmpty(buildingId)){
+          loadRoomsAndExistingReport();
+        } else if (!ValidationUtils.isEmpty(editingMaintenanceId)){
+            loadExistingReport(editingMaintenanceId);
         }
     }
     // Đóng dialog đang hiển thị và dừng luồng tải ảnh khi View bị hủy để tránh rò rỉ tài nguyên
@@ -276,20 +291,29 @@ public class MaintenanceReportFragment extends Fragment {
             selectedPriority = "HIGH";
             updatePriorityUI();
         });
-        // mở trình chọn ảnh cho trc sửa chữa
-        boxBeforePhoto.setOnClickListener(v -> {
-            isPickingBefore=true;
+        // bấm vào khung => xem ảnh chi tiết
+        boxBeforePhoto.setOnClickListener(v -> {handlePhotoClick(true);
+        });
+        boxAfterPhoto.setOnClickListener(v -> {handlePhotoClick(false);
+        });
+        // bấm vào Ảnh: luôn ưu tiên mở xem chi tiết (nếu chưa có ảnh thì mở thư viện)
+        ivBeforePhoto.setOnClickListener(v -> handlePhotoClick(true));
+        ivAfterPhoto.setOnClickListener(v -> handlePhotoClick(false));
+        // bấm vo Text "Đổi ảnh" / "+ Thêm ảnh" bên ngoài: luôn mở thẳng thư viện chọn ảnh
+        tvBeforeAddAction.setOnClickListener(v -> {
+            isPickingBefore = true;
             pickImageLauncher.launch("image/*");
         });
-        // mở trình chọn ảnh cho sau sửa chữa
-        boxAfterPhoto.setOnClickListener(v -> {
-            isPickingBefore=false;
+
+        tvAfterAddAction.setOnClickListener(v -> {
+            isPickingBefore = false;
             pickImageLauncher.launch("image/*");
         });
         // làm ms form
         btnResetForm.setOnClickListener(v -> resetForm());
         // lưu form
         btnSaveReport.setOnClickListener(v -> validateAndSubmit());
+
     }
     private void updatePriorityUI() {
         boolean isUrgent = "HIGH".equalsIgnoreCase(selectedPriority);
@@ -330,6 +354,9 @@ public class MaintenanceReportFragment extends Fragment {
             public void onFailure(Exception e) {
                 if (!isAdded()) return;
                 Toast.makeText(requireContext(),"Không tải được danh sách: "+e.getMessage(),Toast.LENGTH_LONG).show();
+                if (!ValidationUtils.isEmpty(editingMaintenanceId)) {
+                    loadExistingReport(editingMaintenanceId);
+                }
             }
         });
     }
@@ -361,8 +388,9 @@ public class MaintenanceReportFragment extends Fragment {
                 selectedPriority = "HIGH".equalsIgnoreCase(report.priority) ? "HIGH":"MEDIUM";
                 updatePriorityUI(); // cập nhật màu mức độ
                 // Sao chép danh sách link ảnh cũ từ server vào biến tạm để quản lý riêng
-                existingBeforeUrls = report.beforeImages != null ? new ArrayList<>(report.beforeImages) : new ArrayList<>();
-                existingAfterUrls = report.afterImages != null ? new ArrayList<>(report.afterImages) : new ArrayList<>();
+                //Lọc url rỗng/null
+                existingBeforeUrls = sanitizeImageUrls(report.beforeImages);
+                existingAfterUrls = sanitizeImageUrls(report.afterImages);
                 // Nếu phiếu cũ đã có ảnh Trước/Sau thì tải tấm đầu tiên (.get(0)) từ mạng lên khung xem trước
                 if (!existingBeforeUrls.isEmpty()){
                     loadImage(existingBeforeUrls.get(0),ivBeforePhoto,tvBeforeAddAction);
@@ -374,19 +402,42 @@ public class MaintenanceReportFragment extends Fragment {
             @Override
             public void onFailure(Exception e) {
                 if (!isAdded()) return;
+                Log.e(TAG,"Lỗi: ",e); //Log lỗi tải phiếu cũ
                 Toast.makeText(requireContext(),"Không tải đước phiếu sửa chữa: "+e.getMessage(),Toast.LENGTH_LONG).show();
             }
         });
     }
+    // hàm lọc url hợp lệ
+    private List<String> sanitizeImageUrls(@Nullable List<String> rawUrls) {
+        List<String> result = new ArrayList<>();
+        if (rawUrls == null) return result;
+        for (String url : rawUrls) {
+            if (!ValidationUtils.isEmpty(url)) {
+                result.add(url.trim());
+            }
+        }
+        return result;
+    }
     // tải ảnh để hiển th trên imageview
     private void loadImage(String imageUrl, ImageView targetView, TextView actionLabel) {
-        if (ValidationUtils.isEmpty(imageUrl)) return;
+        if (!isAdded() || getView() == null || ValidationUtils.isEmpty(imageUrl)) return;
         actionLabel.setText("Đổi ảnh");  // trong phiếu chỉnh sửa
         targetView.setImageTintList(null);
         Glide.with(this)
                 .load(imageUrl)
                 .placeholder(R.drawable.ic_add_a_photo)
                 .error(R.drawable.ic_add_a_photo)
+                .listener(new RequestListener<Drawable>() {
+                    @Override
+                    public boolean onLoadFailed(@Nullable GlideException e, @Nullable Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {
+                        Log.e(TAG,"Glide lỗi: "+imageUrl,e);
+                        return false;
+                    }
+                    @Override
+                    public boolean onResourceReady(@NonNull Drawable resource, @NonNull Object model, Target<Drawable> target, @NonNull DataSource dataSource, boolean isFirstResource) {
+                        return false;
+                    }
+                })
                 .into(targetView);
     }
     // tìm phong theo id và điền vào ô tkiem
@@ -409,30 +460,60 @@ public class MaintenanceReportFragment extends Fragment {
         selectedRoomId="";
         actvRoomSearch.setText("");
         actvRoomSearch.setError(null);
+        // Xóa trắng nội dung và thông báo lỗi của các ô nhập thông tin sự cố
         etIncidentType.setText("");
         etIncidentType.setError(null);
         etDescription.setText("");
         etDescription.setError(null);
-        tvCharCount.setText("0/300");
+        tvCharCount.setText("0/300"); // đặt lại bộ đếm
         etTechnicianName.setText("");
         etTechnicianPhone.setText("");
         etTechnicianPhone.setError(null);
         etSpecialNote.setText("");
         etRepairCost.setText("");
+        // Đưa mức độ ưu tiên về mặc định là Bình thg và cập nhật lại màu sắc nút bấm
         selectedPriority="MEDIUM";
         updatePriorityUI();
+        // Hủy các ảnh mới chọn từ máy (nếu người dùng vừa chọn nhầm nhưng chưa lưu)
         beforeImageUri = null;
         afterImageUri = null;
-        existingBeforeUrls.clear();
-        existingAfterUrls.clear();
+        //existingBeforeUrls.clear();
+        //existingAfterUrls.clear();
+        // Kiểm tra xem màn hình đang ở chế độ Sửa (có ID phiếu) hay Tạo mới (ID rỗng)
+        boolean isEditing = !ValidationUtils.isEmpty(editingMaintenanceId);
         // Khôi phục khung ảnh Trước/sau về icon dấu cộng mặc định và phủ lại màu chủ đạo (R.color.primary)
-        ivBeforePhoto.setImageResource(R.drawable.ic_add_a_photo);
-        ivBeforePhoto.setImageTintList(ContextCompat.getColorStateList(requireContext(),R.color.primary));
-        tvBeforeAddAction.setText("+ Thêm ảnh");
-        ivAfterPhoto.setImageResource(R.drawable.ic_add_a_photo);
-        ivAfterPhoto.setImageTintList(ContextCompat.getColorStateList(requireContext(),R.color.primary));
-        tvAfterAddAction.setText("+ Thêm ảnh");
+        if(isEditing){
+            // th1: sửa
+            // check ảnh trc sửa có ảnh cũ thì tải lên
+            if(!existingBeforeUrls.isEmpty()){
+                loadImage(existingBeforeUrls.get(0),ivBeforePhoto,tvBeforeAddAction);
+            } else{
+                resetPhotoSlot(ivBeforePhoto,tvBeforeAddAction); // đưa về trạng thái mặc định ban đầu
+            }
+            //tt  ktra ảnh sau sửa
+            if (!existingAfterUrls.isEmpty()) {
+                loadImage(existingAfterUrls.get(0), ivAfterPhoto, tvAfterAddAction);
+            } else {
+                resetPhotoSlot(ivAfterPhoto, tvAfterAddAction);
+            }
+        } else {
+            // th2: thêm ms
+            // xóa hết các dlieu
+            existingBeforeUrls.clear();
+            existingAfterUrls.clear();
+            existingReport = null;
+            // đưa về trạng thái mặc định ban đầu
+            resetPhotoSlot(ivBeforePhoto,tvBeforeAddAction);
+            resetPhotoSlot(ivAfterPhoto,tvAfterAddAction);
+        }
     }
+    //Đưa một khung chọn ảnh (ImageView + TextView) về trạng thái trống mặc định ban đầu
+    private void resetPhotoSlot(ImageView imageView, TextView action) {
+        imageView.setImageResource(R.drawable.ic_add_a_photo);
+        imageView.setImageTintList(ContextCompat.getColorStateList(requireContext(),R.color.primary));
+        action.setText("+ Thêm ảnh");
+    }
+
     // Ktra dlieu hợp lệ
     private void validateAndSubmit() {
         String incidentType = etIncidentType.getText().toString().trim();
@@ -480,6 +561,7 @@ public class MaintenanceReportFragment extends Fragment {
                 return;
             }
         }
+
         // đóng gói dlieeuj vào dtg maintenance
         Maintenance report = (existingReport != null) ? existingReport :new Maintenance();
         report.buildingId = buildingId;
@@ -519,33 +601,40 @@ public class MaintenanceReportFragment extends Fragment {
             uploadAfterImageThenSave(report);
             return;
         }
-        //th2: có chọn ảnh => nén để giảm bớt dung lg và upload
-        File compressed = CloudinaryHelper.compressImage(requireContext(),beforeImageUri);
-        // qtrinh nén bị lỗi => bỏ qua upload để k bị dừng luồng
-        if(compressed==null){
-            uploadAfterImageThenSave(report);
-            return;
-        }
-        // Gọi hàm tải file ảnh đã nén lên dịch vụ lưu trữ đám mây Cloudinary (chạy bất đồng bộ)
-        CloudinaryHelper.uploadImage(compressed.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
-            @Override
-            public void onSuccess(String imageUrl) {
-                // khi cloud tải xong => trả về dg link
-                if(!ValidationUtils.isEmpty(imageUrl)){
-                    // xóa ảnh cũ(nếu ở cdo sửa) và thay = ảnh ms tải lên
-                    report.beforeImages.clear();
-                    report.beforeImages.add(imageUrl);
-                }
-                // nếu tcong up ảnh trước => tiến hành vs ảnh sau
-                uploadAfterImageThenSave(report);
-
-            }
-            @Override
-            public void onError(String errorMessage) {
-                DialogUtils.dismissLoadingDialog();
+        final Uri targetUri = beforeImageUri; //Chụp Uri trước khi chạy executor
+        imageLoaderExecutor.execute(() ->{   //Nén ảnh nền tránh block main thread
+            //th2: có chọn ảnh => nén để giảm bớt dung lg và upload
+            File compressed = CloudinaryHelper.compressImage(requireContext().getApplicationContext(),targetUri);
+            if (!isAdded()) return;
+            requireActivity().runOnUiThread(() -> {
                 if(!isAdded()) return;
-                Toast.makeText(requireContext(),"Lỗi tải ảnh trước sửa chữa: "+errorMessage,Toast.LENGTH_LONG).show();
-            }
+                // qtrinh nén bị lỗi => bỏ qua upload để k bị dừng luồng
+                if(compressed==null){
+                    uploadAfterImageThenSave(report);
+                    return;
+                }
+                // Gọi hàm tải file ảnh đã nén lên dịch vụ lưu trữ đám mây Cloudinary (chạy bất đồng bộ)
+                CloudinaryHelper.uploadImage(compressed.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
+                    @Override
+                    public void onSuccess(String imageUrl) {
+                        // khi cloud tải xong => trả về dg link
+                        if(!ValidationUtils.isEmpty(imageUrl)){
+                            // xóa ảnh cũ(nếu ở cdo sửa) và thay = ảnh ms tải lên
+                            report.beforeImages.clear();
+                            report.beforeImages.add(imageUrl);
+                        }
+                        // nếu tcong up ảnh trước => tiến hành vs ảnh sau
+                        uploadAfterImageThenSave(report);
+
+                    }
+                    @Override
+                    public void onError(String errorMessage) {
+                        DialogUtils.dismissLoadingDialog();
+                        if(!isAdded()) return;
+                        Toast.makeText(requireContext(),"Lỗi tải ảnh trước sửa chữa: "+errorMessage,Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
         });
     }
     // nén và upload ảnh sau sửa chữa
@@ -554,32 +643,187 @@ public class MaintenanceReportFragment extends Fragment {
             saveOrUpdateReport(report);
             return;
         }
+        final Uri targetUri = afterImageUri;
         // Nén ảnh Sau trước khi tải lên mạng
-        File compressed = CloudinaryHelper.compressImage(requireContext(), afterImageUri);
-        if (compressed == null) {
-            saveOrUpdateReport(report);
-            return;
-        }
-        // Đẩy ảnh Sau đã nén lên Cloudinary
-        CloudinaryHelper.uploadImage(compressed.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
-            @Override
-            public void onSuccess(String imageUrl) {
-                // Cập nhật link ảnh nghiệm thu mới vào đối tượng report
-                if (!ValidationUtils.isEmpty(imageUrl)) {
-                    report.afterImages.clear();
-                    report.afterImages.add(imageUrl);
-                }
-                // Đã có đủ link ảnh Trước và ảnh Sau -> Gọi hàm lưu toàn bộ đối tượng report xuống Database
-                saveOrUpdateReport(report);
-            }
-
-            @Override
-            public void onError(String errorMessage) {
-                DialogUtils.dismissLoadingDialog();
+        imageLoaderExecutor.execute(()->{
+            File compressed = CloudinaryHelper.compressImage(requireContext().getApplicationContext(), targetUri);
+            if(!isAdded()) return;
+            requireActivity().runOnUiThread(() ->{
                 if (!isAdded()) return;
-                Toast.makeText(requireContext(), "Lỗi tải ảnh nghiệm thu: " + errorMessage, Toast.LENGTH_LONG).show();
-            }
+                if (compressed == null) {
+                    saveOrUpdateReport(report);
+                    return;
+                }
+                // Đẩy ảnh Sau đã nén lên Cloudinary
+                CloudinaryHelper.uploadImage(compressed.getAbsolutePath(), new CloudinaryHelper.UploadCallbackListener() {
+                    @Override
+                    public void onSuccess(String imageUrl) {
+                        // Cập nhật link ảnh nghiệm thu mới vào đối tượng report
+                        if (!ValidationUtils.isEmpty(imageUrl)) {
+                            report.afterImages.clear();
+                            report.afterImages.add(imageUrl);
+                        }
+                        // Đã có đủ link ảnh Trước và ảnh Sau -> Gọi hàm lưu toàn bộ đối tượng report xuống Database
+                        saveOrUpdateReport(report);
+                    }
+
+                    @Override
+                    public void onError(String errorMessage) {
+                        DialogUtils.dismissLoadingDialog();
+                        if (!isAdded()) return;
+                        Toast.makeText(requireContext(), "Lỗi tải ảnh nghiệm thu: " + errorMessage, Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
         });
+    }
+    private void handlePhotoClick(boolean isBefore){
+        // lấy dg dẫn ảnh tương ứng vs ô vừa bấm
+        Uri localUri = isBefore ? beforeImageUri : afterImageUri;
+        // lấy ds ảnh cũ tr đó (khi xem sửa phiếu)
+        List<String> past_url = isBefore ? existingBeforeUrls : existingAfterUrls;
+        Object source = localUri; // dùng ob để chứ đc cả uri từ máy và cả dạng string, ưu tiên ảnh ms lêndđầu
+        // nếu ch chọn ảnh ms mà server có chứa ảnh cũ thì đưa ảnh đó hiện
+        if (source == null && past_url!=null && !past_url.isEmpty()){
+            source = past_url.get(0);
+        }
+        if (source == null){
+            //th1: ch có ảnh ms cx ch có ảnh cũ trc đó
+            isPickingBefore =isBefore;
+            // mở chọn ảnh từ android
+            pickImageLauncher.launch("image/*");
+        } else{
+            // th2: đã có ảnh => ấn để xem chi tiết ảnh (popup)
+            showFullPhotoDialog(
+                    isBefore ? "Ảnh trước sửa chữa": "Ảnh sau sửa chữa", // tiêu đề
+                    source, // nguồn ảnh
+                    isBefore // xu ly neu bam doi anh
+            );
+        }
+    }
+    // popup xem ảnh
+    private void showFullPhotoDialog(@NonNull String title, @NonNull Object source, boolean isBefore) {
+        // Kiểm tra :Nếu Fragment đã bị hủy hoặc tách khỏi Activity thì dừng ngay để tránh crash app
+        if (!isAdded()) return;
+
+        // Khởi tạo Dialog sử dụng theme toàn màn hình (không có thanh tiêu đề mặc định của hệ thống)
+        Dialog dialog = new Dialog(requireContext(), android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE); // Đảm bảo ẩn hoàn toàn tiêu đề gốc
+        // Quy đổi đơn vị dp sang pixel chuẩn theo mật độ màn hình của thiết bị
+        float density = getResources().getDisplayMetrics().density;
+        int padH = (int) (16 * density);
+        int padV = (int) (14 * density);
+        int gap = (int) (8 * density);
+        int padBottom = (int) (36*density);
+        // Tạo layout cha bao phủ toàn màn hình, xếp dọc, nền màu đen tuyệt đối (#000000)
+        LinearLayout root = new LinearLayout(requireContext());
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xFF000000);
+
+        // Tạo TextView hiển thị tiêu đề ("Ảnh trước..." / "Ảnh sau...")
+        TextView tvTitle = new TextView(requireContext());
+        tvTitle.setText(title);
+        tvTitle.setTextColor(0xFFFFFFFF);
+        tvTitle.setTextSize(17f);
+        tvTitle.setGravity(android.view.Gravity.CENTER);
+        tvTitle.setPadding(padH, padV*2, padH, padV);
+        // Ảnh ở giữa
+        ImageView photoView = new ImageView(requireContext());
+        photoView.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+        ));
+        photoView.setScaleType(ImageView.ScaleType.FIT_CENTER); // Thu phóng ảnh vừa khung, giữ nguyên tỷ lệ gốc (không méo/cắt)
+        photoView.setAdjustViewBounds(true);
+        photoView.setOnClickListener(v -> dialog.dismiss()); // Chạm trực tiếp vào ảnh để đóng nhanh Dialog
+
+        //  Thanh 3 nút ở dưới cùng, giãn cách đều
+        LinearLayout bottomBar = new LinearLayout(requireContext());
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setGravity(android.view.Gravity.CENTER);
+        bottomBar.setPadding(padH, padV, padH, padBottom);
+        // Nút "Đổi ảnh": Đóng dialog hiện tại và mở trình chọn ảnh để thay thế
+        MaterialButton btnChange = new MaterialButton(requireContext());
+        btnChange.setIconResource(R.drawable.ic_edit); // Thay bằng icon đổi ảnh của bạn nếu có
+        btnChange.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START); // Căn icon vào giữa nút
+        btnChange.setIconPadding(0);                         // Xóa khoảng trống thừa dành cho text
+        //btnChange.setIconSize(iconSize);                     // Đặt kích thước icon 24dp
+        btnChange.setContentDescription("Đổi ảnh");          // Mô tả hỗ trợ người dùng & accessibility
+        btnChange.setOnClickListener(v -> {
+            dialog.dismiss();                    // Tắt màn hình xem trước
+            isPickingBefore = isBefore;          // Ghi nhớ ô đang thao tác (Trước/Sau)
+            pickImageLauncher.launch("image/*"); // Mở thư viện ảnh
+        });
+
+        // Nút "Xóa ảnh": Đóng dialog và gọi hàm xóa trắng dữ liệu ô ảnh đó
+        MaterialButton btnRemove = new MaterialButton(requireContext());
+        btnRemove.setIconResource(R.drawable.ic_delete); // Hoặc R.drawable.ic_delete của bạn
+        btnRemove.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        btnRemove.setIconPadding(0);
+        //btnRemove.setIconSize(iconSize);
+        btnRemove.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFD32F2F)); // Tô nền đỏ cảnh báo xóa
+        btnRemove.setContentDescription("Xóa ảnh");
+        btnRemove.setOnClickListener(v -> {
+            dialog.dismiss();              // Tắt màn hình xem trước
+            removePhotoSlot(isBefore);     // Xóa ảnh khỏi giao diện và bộ nhớ
+        });
+
+        // Nút "Đóng": Tắt dialog quay lại form
+        MaterialButton btnClose = new MaterialButton(requireContext());
+        btnClose.setIconResource(R.drawable.icon_x);
+        btnClose.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        btnClose.setIconPadding(0);
+        //btnClose.setIconSize(iconSize);
+        btnClose.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF424242)); // Tô nền xám tối cho nút Đóng
+        btnClose.setContentDescription("Đóng");
+        btnClose.setOnClickListener(v -> dialog.dismiss());
+        // Cấu hình kích thước chia đều 3 phần bằng nhau (width = 0, weight = 1f) kèm khoảng hở (margin) giữa các nút cho 3 nuts
+        LinearLayout.LayoutParams lpChange = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpChange.setMarginEnd(gap);
+
+        LinearLayout.LayoutParams lpRemove = new LinearLayout.LayoutParams( ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpRemove.setMarginStart(gap / 2);
+        lpRemove.setMarginEnd(gap / 2);
+
+        LinearLayout.LayoutParams lpClose = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpClose.setMarginStart(gap);
+        // Gắn 3 nút vào thanh bottomBar kèm LayoutParams tương ứng
+        bottomBar.addView(btnChange, lpChange);
+        bottomBar.addView(btnRemove, lpRemove);
+        bottomBar.addView(btnClose, lpClose);
+
+        root.addView(tvTitle);
+        root.addView(photoView);
+        root.addView(bottomBar);
+        dialog.setContentView(root);
+
+        // Dùng Glide tải ảnh (Uri máy hoặc URL server) vào khung hiển thị toàn màn hình
+        Glide.with(this)
+                .load(source)
+                .placeholder(R.drawable.ic_add_a_photo) // Ảnh tạm khi đang tải
+                .error(R.drawable.ic_add_a_photo)       // Ảnh dự phòng nếu tải lỗi
+                .into(photoView);
+
+        // Hiển thị hộp thoại lên màn hình
+        dialog.show();
+    }
+
+    private void removePhotoSlot(boolean isBefore) {
+        if(!isAdded()) return;
+        if(isBefore){
+            // ảnh trc
+            beforeImageUri = null; // xóa đg dẫn ảnh ms chọn từ máy nếu có
+            existingBeforeUrls.clear(); // xóa ds url ảnh  cũ lưu trên server
+            isBeforePhotoRemoved = true; // đánh dấu khi gn dùng xóa ảnh đó
+            resetPhotoSlot(ivBeforePhoto,tvBeforeAddAction); // đưa ảnh và text về mặc định bd (thêm ms)
+        } else {
+            // ảnh sau
+            afterImageUri = null;
+            existingAfterUrls.clear();
+            isAfterPhotoRemoved = true;
+            resetPhotoSlot(ivAfterPhoto,tvAfterAddAction);
+        }
     }
     // luu or cập nhật
     private void saveOrUpdateReport(Maintenance report) {

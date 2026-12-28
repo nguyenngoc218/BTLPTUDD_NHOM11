@@ -21,6 +21,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.text.HtmlCompat;
+import androidx.core.widget.ImageViewCompat;
 
 import com.bumptech.glide.Glide;
 import com.example.btlptudd_nhm11.R;
@@ -373,11 +374,13 @@ public class PriceConfigActivity extends AppCompatActivity {
                 if (config.bankAccountHolder != null) etBankAccountHolder.setText(config.bankAccountHolder);
                 if (config.invoiceNote != null) etInvoiceNote.setText(config.invoiceNote);
 
-                if (config.qrImageUrl != null && !config.qrImageUrl.isEmpty()) {
-                    qrImageUrl = config.qrImageUrl;
-                    Glide.with(PriceConfigActivity.this)
-                            .load(qrImageUrl)
-                            .into(ivQrCode);
+                if (config.qrImageUrl != null && !config.qrImageUrl.trim().isEmpty()) {
+                    String cleanUrl = config.qrImageUrl.trim().replace("http://", "https://");
+                    qrImageUrl = cleanUrl;
+                    displayQrCodeImage(cleanUrl);
+                } else {
+                    qrImageUrl = "";
+                    displayDefaultQrPlaceholder();
                 }
 
                 // Load dịch vụ
@@ -447,7 +450,54 @@ public class PriceConfigActivity extends AppCompatActivity {
         llServicesContainer.addView(view);
     }
 
+    private void displayQrCodeImage(Object imageSource) {
+        if (ivQrCode == null) return;
+
+        ImageViewCompat.setImageTintList(ivQrCode, null);
+        ivQrCode.clearColorFilter();
+        ivQrCode.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        ivQrCode.setPadding(0, 0, 0, 0);
+
+        if (imageSource instanceof String) {
+            String url = ((String) imageSource).trim();
+            if (url.startsWith("http://")) {
+                url = url.replace("http://", "https://");
+            }
+            if (!url.isEmpty()) {
+                Glide.with(this)
+                        .load(url)
+                        .placeholder(R.drawable.ic_qr_code)
+                        .error(R.drawable.ic_qr_code)
+                        .into(ivQrCode);
+            } else {
+                displayDefaultQrPlaceholder();
+            }
+        } else if (imageSource != null) {
+            Glide.with(this)
+                    .load(imageSource)
+                    .placeholder(R.drawable.ic_qr_code)
+                    .error(R.drawable.ic_qr_code)
+                    .into(ivQrCode);
+        } else {
+            displayDefaultQrPlaceholder();
+        }
+    }
+
+    private void displayDefaultQrPlaceholder() {
+        if (ivQrCode == null) return;
+
+        ivQrCode.setImageResource(R.drawable.ic_qr_code);
+        ImageViewCompat.setImageTintList(ivQrCode, ColorStateList.valueOf(getResources().getColor(R.color.primary)));
+        ivQrCode.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int padding = (int) (12 * getResources().getDisplayMetrics().density);
+        ivQrCode.setPadding(padding, padding, padding, padding);
+    }
+
     private void uploadQrImageToCloudinary(Uri imageUri) {
+        if (imageUri != null) {
+            displayQrCodeImage(imageUri);
+        }
+
         CloudinaryHelper.initCloudinary(getApplicationContext());
         DialogUtils.showLoadingDialog(this, "Đang nén và tải ảnh QR lên...");
         File compressedFile = CloudinaryHelper.compressImage(this, imageUri);
@@ -461,10 +511,12 @@ public class PriceConfigActivity extends AppCompatActivity {
             @Override
             public void onSuccess(String imageUrl) {
                 DialogUtils.dismissLoadingDialog();
-                qrImageUrl = imageUrl;
-                Glide.with(PriceConfigActivity.this)
-                        .load(qrImageUrl)
-                        .into(ivQrCode);
+                if (imageUrl != null) {
+                    qrImageUrl = imageUrl.trim().replace("http://", "https://");
+                } else {
+                    qrImageUrl = "";
+                }
+                displayQrCodeImage(qrImageUrl);
                 Toast.makeText(PriceConfigActivity.this, "Tải ảnh QR thành công!", Toast.LENGTH_SHORT).show();
             }
 
@@ -484,16 +536,30 @@ public class PriceConfigActivity extends AppCompatActivity {
 
         String elecStr = etElectricityPrice.getText().toString().trim();
         String waterStr = etWaterPrice.getText().toString().trim();
+        String bankName = etBankName.getText().toString().trim();
         String bankAccNumber = etBankAccountNumber.getText().toString().trim();
+        String bankAccHolder = etBankAccountHolder.getText().toString().trim();
 
         if (ValidationUtils.isEmpty(elecStr) || ValidationUtils.isEmpty(waterStr)) {
             Toast.makeText(this, "Vui lòng nhập đơn giá Điện và Nước (*)", Toast.LENGTH_SHORT).show();
             return;
         }
 
+        if (ValidationUtils.isEmpty(bankName)) {
+            etBankName.setError("Vui lòng nhập tên ngân hàng thụ hưởng");
+            etBankName.requestFocus();
+            return;
+        }
+
         if (ValidationUtils.isEmpty(bankAccNumber)) {
-            etBankAccountNumber.setError("Số tài khoản là bắt buộc để sinh VietQR");
+            etBankAccountNumber.setError("Vui lòng nhập số tài khoản thụ hưởng");
             etBankAccountNumber.requestFocus();
+            return;
+        }
+
+        if (ValidationUtils.isEmpty(bankAccHolder)) {
+            etBankAccountHolder.setError("Vui lòng nhập tên chủ tài khoản thụ hưởng");
+            etBankAccountHolder.requestFocus();
             return;
         }
 
@@ -514,10 +580,13 @@ public class PriceConfigActivity extends AppCompatActivity {
         String contractMonthsStr = etContractMonths.getText().toString().trim();
         if (!contractMonthsStr.isEmpty()) currentConfig.defaultContractMonths = Integer.parseInt(contractMonthsStr);
 
+        if (qrImageUrl != null) {
+            qrImageUrl = qrImageUrl.trim().replace("http://", "https://");
+        }
         currentConfig.qrImageUrl = qrImageUrl;
-        currentConfig.bankName = etBankName.getText().toString().trim();
+        currentConfig.bankName = bankName;
         currentConfig.bankAccountNumber = bankAccNumber;
-        currentConfig.bankAccountHolder = etBankAccountHolder.getText().toString().trim();
+        currentConfig.bankAccountHolder = bankAccHolder;
         currentConfig.invoiceNote = etInvoiceNote.getText().toString().trim();
 
         // Lấy danh sách dịch vụ từ giao diện

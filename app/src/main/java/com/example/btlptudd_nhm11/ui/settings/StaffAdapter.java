@@ -19,6 +19,7 @@ import com.example.btlptudd_nhm11.R;
 import com.example.btlptudd_nhm11.core.models.User;
 import com.example.btlptudd_nhm11.core.firebase.StaffRepository;
 import com.example.btlptudd_nhm11.core.utils.DialogUtils;
+import com.google.android.material.button.MaterialButton;
 
 import java.util.List;
 
@@ -59,15 +60,23 @@ public class StaffAdapter extends RecyclerView.Adapter<StaffAdapter.StaffViewHol
             
             holder.btnLockUnlock.setText("Khóa tài khoản");
             holder.btnLockUnlock.setTextColor(context.getResources().getColor(R.color.error));
-            // Icon lock
+            if (holder.btnLockUnlock instanceof MaterialButton) {
+                MaterialButton mBtn = (MaterialButton) holder.btnLockUnlock;
+                mBtn.setIconResource(R.drawable.ic_lock);
+                mBtn.setIconTint(ColorStateList.valueOf(context.getResources().getColor(R.color.error)));
+            }
         } else {
             holder.tvStatus.setText("Đã khóa");
             holder.tvStatus.setTextColor(context.getResources().getColor(R.color.error));
             holder.tvStatus.setBackgroundTintList(ColorStateList.valueOf(context.getResources().getColor(R.color.error_container)));
             
-            holder.btnLockUnlock.setText("Mở khóa lại");
+            holder.btnLockUnlock.setText("Mở khóa");
             holder.btnLockUnlock.setTextColor(context.getResources().getColor(R.color.success));
-            // Icon unlock could be set here
+            if (holder.btnLockUnlock instanceof MaterialButton) {
+                MaterialButton mBtn = (MaterialButton) holder.btnLockUnlock;
+                mBtn.setIconResource(R.drawable.ic_lock_reset);
+                mBtn.setIconTint(ColorStateList.valueOf(context.getResources().getColor(R.color.success)));
+            }
         }
 
         if (staff.avatarUrl != null && !staff.avatarUrl.isEmpty()) {
