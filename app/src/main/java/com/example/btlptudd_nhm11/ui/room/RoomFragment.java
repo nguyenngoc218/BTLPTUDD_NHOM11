@@ -23,6 +23,7 @@ import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.Fragment;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.FragmentManager;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -31,6 +32,7 @@ import com.example.btlptudd_nhm11.MainActivity;
 import com.example.btlptudd_nhm11.RoomTenantDetailActivity;
 import com.example.btlptudd_nhm11.core.firebase.SettingsRepository;
 import com.example.btlptudd_nhm11.core.models.PriceConfig;
+import com.example.btlptudd_nhm11.ui.building.BuildingFragment;
 import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceHistoryFragment;
 import com.example.btlptudd_nhm11.ui.maintenance.MaintenanceReportFragment;
 import com.example.btlptudd_nhm11.R;
@@ -86,6 +88,7 @@ public class RoomFragment extends Fragment {
     private Room edidtingRoom =null; // nul => thêm ms, k thì là sửa
     private SettingsRepository settingsRepository;
     private final List<Room> allRooms = new ArrayList<>();   // ds p gốc
+    private final Map<String, String> roomTenantNamesMap = new HashMap<>(); // Dùng Map để tra cứu nhanh tên người thuê theo roomId
     // tạo dtg roomfrag và gắn dlieu vào bundle
     public static RoomFragment newInstance(String buildingId,String buildingName, int totalFloors){
         RoomFragment fragment = new RoomFragment();
@@ -277,7 +280,27 @@ public class RoomFragment extends Fragment {
         rvRooms.setAdapter(roomAdapter);
     }
     private void setUpEvents() {
-        btBack.setOnClickListener(v -> requireActivity().getSupportFragmentManager().popBackStack());
+        btBack.setOnClickListener(v -> {
+            if (!isAdded() || getActivity()==null) return;
+            // Lấy FragmentManager của Activity chứa Fragment hiện tại để quản lý lịch sử chuyển màn hình
+            FragmentManager fm = requireActivity().getSupportFragmentManager();
+            // nếu màn mở đè lên mán trc đo
+            if (fm.getBackStackEntryCount()>0){
+                fm.popBackStack(); // lùi lại về đúng màn trc đos
+                return; // dừng hàm k chạy tiếp code tiesp theo
+            }
+            // nếu mn đc mở từ thanh điều hg
+            // điều hướng người dùng quay về màn hình Danh sách Tòa nhà (BuildingFragment)
+            if(getActivity() instanceof MainActivity){
+                MainActivity mainActivity = (MainActivity) requireActivity();
+                // Cập nhật lại trạng thái sáng (active) trên thanh dhg
+                mainActivity.highlightBottomTab(sessionManager.isAdmin() ? R.id.nav_rooms: R.id.nav_tasks);
+            }
+            // Thay thế Fragment hiện tại bằng BuildingFragment (truyền false = chế độ xem mặc định)
+            fm.beginTransaction()
+                    .replace(R.id.nav_host_fragment, BuildingFragment.newInstance(false))
+                    .commitAllowingStateLoss(); // tránh crash nếu đang lưu trạng thái
+        });
         btCloneMinus.setOnClickListener(v->{
             if (cloneCount >1 ){
                 cloneCount--;
@@ -391,11 +414,20 @@ public class RoomFragment extends Fragment {
             @Override
             public void onSuccess(Map<String, String> roomTenantNames) {
                 if(!isAdded() || roomAdapter==null) return;
+                // Xóa dữ liệu cũ trong Map để tránh lẫn lộn khi chuyển tòa nhà hoặc tải lại danh sách
+                roomTenantNamesMap.clear();
+                if(roomTenantNames != null){
+                    roomTenantNamesMap.putAll(roomTenantNames); // Đổ toàn bộ dữ liệu mới (roomId -> tên khách) vào Map
+                }
+                // Truyền dữ liệu tên khách thuê sang Adapter để hiển thị lên từng thẻ phòng trên giao diện
                 roomAdapter.setRoomTenantNames(roomTenantNames);
+                applyFilters(); // lọc lại theo tên
             }
             @Override
             public void onFailure(Exception e) {
                 if(!isAdded() || roomAdapter==null) return;
+                // Nếu tải thất bại thì làm rỗng Map và cập nhật Adapter về trạng thái chưa có tên khách
+                roomTenantNamesMap.clear();
                 roomAdapter.setRoomTenantNames(new HashMap<>());
             }
         });
@@ -406,18 +438,26 @@ public class RoomFragment extends Fragment {
         String keyword = edtSearchRoom.getText().toString().trim().toLowerCase();  // chuan hoa nd tim kiem
         List<Room> filtered = new ArrayList<>();
         for  (Room r: allRooms) {
+            // ddk1: khớp tầng theo chip lọc
             boolean matchFloor = (selectedFloorFilter == 0) || (r.floor  == selectedFloorFilter);
+            // Tra cứu tên khách thuê đại diện của phòng hiện tại từ Map
+            String tenantName = (r.roomId != null) ? roomTenantNamesMap.get(r.roomId.trim()):null;
+            // ddk2: khớp theo từ khóa tìm kiếm
             boolean matchKeyword = ValidationUtils.isEmpty(keyword)
                     || (!ValidationUtils.isEmpty(r.roomName) && r.roomName.toLowerCase().contains(keyword))
-                    || (!ValidationUtils.isEmpty(r.description)&& r.description.toLowerCase().contains(keyword));
+                    || (!ValidationUtils.isEmpty(r.description)&& r.description.toLowerCase().contains(keyword))
+                    || (!ValidationUtils.isEmpty(tenantName) && tenantName.toLowerCase().contains(keyword));
+            // Chỉ thêm phòng vào danh sách hiển thị nếu thỏa mãn 2 dk trên
             if (matchFloor && matchKeyword) {
                 filtered.add(r);
             }
         }
         tvRoomShowingCount.setText("Hiển thi: "+filtered.size()+"/"+allRooms.size()+" phòng");
+        // Đẩy danh sách phòng đã lọc sang Adapter để cập nhật RecyclerView
         if(roomAdapter != null){
             roomAdapter.setRoomList(filtered);
         }
+
     }
     // cuộn màn tới form
     private void scrollToForm() {
