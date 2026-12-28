@@ -37,18 +37,17 @@
                 android:paddingHorizontal="20dp">
 
                 <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/btnBackAdminTenants"
                     style="@style/Widget.CozyKey.Card"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:clickable="true"
-                    android:focusable="true"
                     app:cardBackgroundColor="@color/surface"
                     app:cardCornerRadius="20dp">
 
-                    <ImageView
+                    <ImageButton
+                        android:id="@+id/btnBackAdminTenants"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
                         android:padding="10dp"
                         android:scaleType="centerInside"
                         android:src="@drawable/ic_nut_back"
