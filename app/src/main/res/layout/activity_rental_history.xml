@@ -14,14 +14,19 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- HEADER CHUNG + NÚT BACK & TIÊU ĐỀ CÙNG HÀNG -->
+        <!-- HEADER CHUNG + NÚT BACK TRÒN & TIÊU ĐỀ CÙNG HÀNG -->
         <FrameLayout
+            android:id="@+id/layoutHeaderContainer"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_header_gradient"
+            android:paddingTop="40dp"
+            android:paddingBottom="14dp">
 
             <include
                 android:id="@+id/layoutHeaderCommon"
-                layout="@layout/layout_header_common" />
+                layout="@layout/layout_header_common"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -29,29 +34,40 @@
                 android:layout_gravity="center_vertical"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="10dp">
+                android:paddingHorizontal="20dp">
 
-                <ImageButton
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/btnBackAdminTenants"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="8dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_nut_back" />
+                    style="@style/Widget.CozyKey.Card"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="@color/surface"
+                    app:cardCornerRadius="20dp">
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="10dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_nut_back"
+                        app:tint="@color/primary" />
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
                     android:id="@+id/tvAdminTenantsTitle"
                     style="@style/TextAppearance.CozyKey.Headline"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="12dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Lịch Sử Thuê Phòng"
-                    android:textSize="18sp" />
+                    android:textColor="@color/text_primary"
+                    android:textSize="20sp" />
             </LinearLayout>
         </FrameLayout>
 
