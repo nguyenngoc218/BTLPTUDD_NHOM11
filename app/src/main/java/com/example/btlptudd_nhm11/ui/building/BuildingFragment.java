@@ -292,7 +292,7 @@ public class BuildingFragment extends Fragment {
             // gọi reposi để thêm tòa nhà vào => ghi lên firebase
             buildingRepository.addBuilding(newBuilding, new BuildingRepository.OnActionCompleteListener() {
                 @Override
-                // khi thêm/ cập nhật tcong
+                // khi thêm tcong
                 public void onSuccess() {
                     DialogUtils.dismissLoadingDialog();
                     if(!isAdded()) return;  // nếu frag bị tách khỏi màn hình (ng dùng tắt để thoats) thì dừng lại k chạy các lệnh bên dưới nx
@@ -304,7 +304,7 @@ public class BuildingFragment extends Fragment {
                 public void onFailure(Exception e) {
                     DialogUtils.dismissLoadingDialog();
                     if (!isAdded()) return;
-                    Toast.makeText(requireContext(),"Thêm thất bai: "+e.getMessage(),Toast.LENGTH_LONG).show();
+                    Toast.makeText(requireContext(),"Thêm thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();
                 }
             });
             // nếu editingBuilding k null thì => cập nhật

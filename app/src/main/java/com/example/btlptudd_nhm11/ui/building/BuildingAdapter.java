@@ -23,8 +23,8 @@ public class BuildingAdapter extends RecyclerView.Adapter<BuildingAdapter.Buildi
     private final OnBuildingActionListener listener;  // interface gửi sk bấm nút về cho bên frag cha
     private final boolean isAdmin;  // phân quyền chỉ cho admin có thao tác sửa/xóa
     private final RoomRepository roomRepository;
-    // lưu thống kế của tòa nhà trên ram
-    // key (string) là id tòa nhà, value là int[]: mảng có 3 ptu" tổng, phòng trống và ang thuê
+    // lưu thống kê của tòa nhà trên ram
+    // key (string) là id tòa nhà, value là int[]: mảng có 3 ptu" tổng, phòng trống và đang thuê
     private  final Map<String, int[]> statsCache = new HashMap<>();  // tránh gọi lại firestore ltuc khi gn dùng cuộn ds lên xuống
     private List<Building> buildingList = new ArrayList<>();  // ds tnha đang hiện tren recyclerView
 

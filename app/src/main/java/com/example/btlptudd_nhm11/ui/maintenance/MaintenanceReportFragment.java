@@ -202,6 +202,7 @@ public class MaintenanceReportFragment extends Fragment {
         if (!ValidationUtils.isEmpty(editingMaintenanceId)) {
             tvToolbarTitle.setText("Cập nhật phiếu sửa chữa");
             btnSaveReport.setText("Cập nhật thông tin");
+            btnResetForm.setVisibility(View.GONE);
         }
         roomRepository = new RoomRepository();
         maintenanceRepository =new MaintenanceRepository();
@@ -418,7 +419,7 @@ public class MaintenanceReportFragment extends Fragment {
         }
         return result;
     }
-    // tải ảnh để hiển th trên imageview
+    // tải ảnh để hiển thị trên imageview
     private void loadImage(String imageUrl, ImageView targetView, TextView actionLabel) {
         if (!isAdded() || getView() == null || ValidationUtils.isEmpty(imageUrl)) return;
         actionLabel.setText("Đổi ảnh");  // trong phiếu chỉnh sửa

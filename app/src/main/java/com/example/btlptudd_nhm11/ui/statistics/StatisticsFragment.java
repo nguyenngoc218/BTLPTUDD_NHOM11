@@ -199,7 +199,7 @@ public class StatisticsFragment extends Fragment {
     }
     // Khởi tạo và nhúng RevenueBarChartView và IncomeDonutChartView vào 2 FrameLayout container
     private void initCharts() {
-        flBarChartContainer.removeAllViews(); // xóa hết các view con tỏng khung chứa (nếu có)
+        flBarChartContainer.removeAllViews(); // xóa hết các view con trong khung chứa (nếu có)
         revenueBarChartView = new RevenueBarChartView(requireContext());
         // đưa biểu đồ cột vừa tạo ở dòng trên vào khung
         flBarChartContainer.addView(revenueBarChartView,new FrameLayout.LayoutParams(
@@ -265,7 +265,7 @@ public class StatisticsFragment extends Fragment {
         monthPicker.setMaxValue(12);
         monthPicker.setValue(selectedMonth);
         monthPicker.setFormatter(val -> String.format(Locale.getDefault(),"Tháng %02d",val));
-        monthPicker.setWrapSelectorWheel(false); // tắt cdo cuộn vô tặn (khi kéo từ tháng 1=> 12 là sẽ dùng lại k về tháng 1 lần nx)
+        monthPicker.setWrapSelectorWheel(false); // tắt cdo cuộn vô tận (khi kéo từ tháng 1=> 12 là sẽ dùng lại k về tháng 1 lần nx)
 // cho phép lấy dlieu trong khoảng 5 năm gần nhất
         NumberPicker yearPicker = new NumberPicker(requireContext());
         yearPicker.setMinValue(currentYear-5);
@@ -363,7 +363,7 @@ public class StatisticsFragment extends Fragment {
                 }
                 availableBuildings.clear();
                 availableBuildings.addAll(buildings);
-                // nếu ch có id tòa nào thì mặc điịnh chọn tòa ầu tiên trong ds
+                // nếu ch có id tòa nào thì mặc định chọn tòa đầu tiên trong ds
                 if (!isAllBuildingsSelected && ValidationUtils.isEmpty(buildingId) && !availableBuildings.isEmpty()){
                     Building first = availableBuildings.get(0);
                     buildingId = first.buildingId;
@@ -397,7 +397,7 @@ public class StatisticsFragment extends Fragment {
         }
         return !ValidationUtils.isEmpty(b.buildingName) ? b.buildingName : b.buildingId;
     }
-// tạo ds lựa chon ác tòa trong menu dropdown
+// tạo ds lựa chon các tòa trong menu dropdown
     private void renderBuildingDropdownItems() {
         layoutBuildingDropdownList.removeAllViews();
         float density = getResources().getDisplayMetrics().density;
@@ -428,7 +428,6 @@ public class StatisticsFragment extends Fragment {
                 updatePeriodLabels();
                 loadStatistics();
             });
-
             layoutBuildingDropdownList.addView(itemView);
         }
     }
@@ -498,7 +497,7 @@ public class StatisticsFragment extends Fragment {
         if (summary.previousPeriodRevenue > 0){
             // tính tỉ lệ phần trăm thay đổi
             double diffPct = ((summary.totalRevenue - summary.previousPeriodRevenue)*100.0)/summary.previousPeriodRevenue;
-            String sign = diffPct >=0 ? "+":""; // nếu dict dương thêm dấu + còn nếu ấm thì dể rỗng vì khi tính dictt nếu ấm thì đã có sẵn r
+            String sign = diffPct >=0 ? "+":""; // nếu dict dương thêm dấu + còn nếu ấm thì dể rỗng vì khi tính dictt nếu âm thì đã có sẵn r
             tvBarChartGrowth.setText(String.format(Locale.getDefault(),"%s%.1f%% so với kỳ trước",sign,diffPct));
         } else {
             tvBarChartGrowth.setText("Kỳ hiện tại"); // neeus kì trc k có doanh thu
@@ -506,7 +505,7 @@ public class StatisticsFragment extends Fragment {
         List<RevenueBarChartView.BarItem> barItems = new ArrayList<>();
         if (isAllBuildingsSelected && !summary.buildingBreakdowns.isEmpty()){
             double maxRev = -1;  // lưu mức doanh thu max
-            int maxId = 0; // vtri của tòa đó tỏng ds các tòa
+            int maxId = 0; // vtri của tòa đó trong ds các tòa
             for(int i=0;i<summary.buildingBreakdowns.size();i++){
                 if(summary.buildingBreakdowns.get(i).paidRevenue > maxRev){
                     maxRev = summary.buildingBreakdowns.get(i).paidRevenue;
@@ -529,7 +528,7 @@ public class StatisticsFragment extends Fragment {
             for(StatisticsRepository.MonthlyPoint mp: summary.chartMonths){
                 if (mp.month >=1 && mp.month<=12){
                     int q = (mp.month-1)/3;  // quy đổi tháng sang quý
-                    quarterTotals[q] += mp.paidRevenue; // cộng dồng doanh thu tháng đó vào trong vtri quý tương ứng
+                    quarterTotals[q] += mp.paidRevenue; // cộng dồn doanh thu tháng đó vào trong vtri quý tương ứng
                 }
             }
             for(int i=0;i<4;i++){
